@@ -102,6 +102,17 @@ const App: React.FC = () => {
     handleExportJSON, handleExportPDF, handleFileChange
   } = useGanttExport({ settings, tasks, setTasks, sidebarWidth });
 
+  const [toast, setToast] = useState<{ message: string; visible: boolean }>({ message: '', visible: false });
+  const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, visible: true });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(prev => ({ ...prev, visible: false }));
+    }, 3000);
+  }, []);
+
   const {
     fileName,
     isPermissionRequired,
@@ -138,7 +149,7 @@ const App: React.FC = () => {
       };
       const success = await saveFile(exportData);
       if (success) {
-        // Option: Show a small toast or success indicator
+        showToast('保存完了');
       }
     } catch (error: any) {
       handleImportError(`保存に失敗しました: ${error.message}`);
@@ -153,7 +164,7 @@ const App: React.FC = () => {
         if (result.settings) {
           setAppSettings(result.settings);
         }
-        // Option: Show a small toast or success indicator for reload
+        showToast('更新完了');
       }
     } catch (error: any) {
       handleImportError(`リロードに失敗しました: ${error.message}`);
@@ -401,6 +412,7 @@ const App: React.FC = () => {
         onDisconnectFile={disconnectFile}
         isPermissionRequired={isPermissionRequired}
         onPermissionRequest={requestPermission}
+        toast={toast}
       />
 
       <main className="flex-1 overflow-hidden flex flex-col p-4 sm:p-6">

@@ -25,6 +25,7 @@ interface ToolbarProps {
   onDisconnectFile: () => void;
   isPermissionRequired: boolean;
   onPermissionRequest: () => void;
+  toast: { message: string; visible: boolean };
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -47,7 +48,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onReloadFile,
   onDisconnectFile,
   isPermissionRequired,
-  onPermissionRequest
+  onPermissionRequest,
+  toast
 }) => {
   return (
     <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-30 shadow-sm gap-4">
@@ -88,7 +90,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 再ログイン
               </Button>
             ) : (
-              <div className="flex gap-0.5 px-0.5 border-l border-blue-100 ml-1">
+              <div className="flex gap-0.5 px-0.5 border-l border-blue-100 ml-1 relative">
                 <button
                   onClick={onSaveFile}
                   className="p-1.5 text-blue-600 hover:bg-white hover:shadow-sm rounded-md transition-all"
@@ -103,6 +105,21 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 >
                   <RefreshCw size={14} />
                 </button>
+
+                {/* Minimal Inline Toast (Overlay - Right) */}
+                <div className={`absolute left-full ml-3 top-1/2 -translate-y-1/2 transition-all duration-300 pointer-events-none z-[100] ${toast.visible ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2'}`}>
+                  {toast.message.includes('保存') ? (
+                    <div className="bg-blue-50 text-blue-700 text-[10px] font-bold whitespace-nowrap px-2.5 py-1 rounded shadow-sm border border-blue-100 flex items-center gap-1.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-blue-400"></div>
+                      {toast.message}
+                    </div>
+                  ) : (
+                    <div className="bg-green-50 text-green-700 text-[10px] font-bold whitespace-nowrap px-2.5 py-1 rounded shadow-sm border border-green-100 flex items-center gap-1.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-green-400"></div>
+                      {toast.message}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
