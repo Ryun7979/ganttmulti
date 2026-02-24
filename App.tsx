@@ -121,8 +121,21 @@ const App: React.FC = () => {
     saveFile,
     reloadFile,
     requestPermission,
-    disconnectFile
+    disconnectFile,
+    checkFileUpdate
   } = useFileSystem();
+
+  // 初期読み込み時のデータ同期（オートセーブ抑制のため）
+  React.useEffect(() => {
+    if (tasks.length > 0) {
+      const initialData = {
+        appName: settings.appName,
+        settings: settings,
+        tasks: tasks
+      };
+      lastSavedDataRef.current = JSON.stringify(initialData);
+    }
+  }, []); // 初回マウント時のみ実行
 
   const handleFileSystemImport = async () => {
     try {
@@ -130,6 +143,15 @@ const App: React.FC = () => {
       if (result) {
         setPendingImportTasks(result.tasks);
         setPendingSettings(result.settings);
+
+        // インポート成功時に最後の保存状態を更新（オートセーブ抑制のため）
+        const dataToSync = {
+          appName: result.settings?.appName || settings.appName,
+          settings: result.settings || settings,
+          tasks: result.tasks
+        };
+        lastSavedDataRef.current = JSON.stringify(dataToSync);
+
         handleImportSuccess();
       }
     } catch (error: any) {
@@ -188,6 +210,38 @@ const App: React.FC = () => {
     }
   }, [handle, settings, tasks, saveFile, showToast]);
 
+  const handleImportError = useCallback((msg: string) => {
+    setConfirmDialog({ isOpen: true, type: 'error', errorMessage: msg });
+  }, []);
+
+  const handleImportSuccess = useCallback(() => {
+    setConfirmDialog({ isOpen: true, type: 'import' });
+  }, []);
+
+  const handleFileSystemReload = useCallback(async () => {
+    try {
+      const result = await reloadFile(settings);
+      if (result) {
+        setTasks(result.tasks);
+        if (result.settings) {
+          setAppSettings(result.settings);
+        }
+
+        // リロード成功時に最後の保存状態を更新
+        const dataToSync = {
+          appName: result.settings?.appName || settings.appName,
+          settings: result.settings || settings,
+          tasks: result.tasks
+        };
+        lastSavedDataRef.current = JSON.stringify(dataToSync);
+
+        showToast('更新完了');
+      }
+    } catch (error: any) {
+      handleImportError(`リロードに失敗しました: ${error.message}`);
+    }
+  }, [reloadFile, settings, setTasks, setAppSettings, showToast, handleImportError]);
+
   // オートセーブの実行 (デバウンス)
   React.useEffect(() => {
     // 起動直後（マウント時）の実行はスキップする
@@ -204,20 +258,36 @@ const App: React.FC = () => {
     }
   }, [tasks, settings, handle, isPermissionRequired, handleFileSystemSave]);
 
-  const handleFileSystemReload = async () => {
-    try {
-      const result = await reloadFile(settings);
-      if (result) {
-        setTasks(result.tasks);
-        if (result.settings) {
-          setAppSettings(result.settings);
+  // オートリロードの監視 (0.5秒毎)
+  React.useEffect(() => {
+    if (!handle || isPermissionRequired || !settings.autoReload || isSavingRef.current) return;
+
+    const timer = setInterval(async () => {
+      const isUpdated = await checkFileUpdate();
+      if (isUpdated) {
+        // 現在のデータが保存済みデータと異なるかチェック（コンフリクト判定）
+        const dataToCurrent = {
+          appName: settings.appName,
+          settings: settings,
+          tasks: tasks.map(t => ({
+            ...t,
+            workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime, t.endTime)
+          }))
+        };
+        const currentDataJson = JSON.stringify(dataToCurrent);
+        const hasUnsavedChanges = lastSavedDataRef.current !== '' && currentDataJson !== lastSavedDataRef.current;
+
+        await handleFileSystemReload();
+
+        if (hasUnsavedChanges) {
+          handleImportError('オートリロードによって編集中の内容が上書きされました。');
         }
-        showToast('更新完了');
       }
-    } catch (error: any) {
-      handleImportError(`リロードに失敗しました: ${error.message}`);
-    }
-  };
+    }, 500);
+
+    return () => clearInterval(timer);
+  }, [handle, isPermissionRequired, settings.autoReload, checkFileUpdate, tasks, settings, handleFileSystemReload]);
+
 
   // --- 6. Dialog & Snapshot Logic ---
   const [snapshots, setSnapshots] = useState<Snapshot[]>(() => {
@@ -359,13 +429,6 @@ const App: React.FC = () => {
     setConfirmDialog({ ...confirmDialog, isOpen: false });
   };
 
-  const handleImportSuccess = () => {
-    setConfirmDialog({ isOpen: true, type: 'import' });
-  };
-
-  const handleImportError = (msg: string) => {
-    setConfirmDialog({ isOpen: true, type: 'error', errorMessage: msg });
-  };
 
   // Derived Data for Chart
   const { start: timelineStart, end: timelineEnd } = useMemo(() => getTimelineRange(tasks, viewMode), [tasks, viewMode]);

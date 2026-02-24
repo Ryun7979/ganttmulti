@@ -110,4 +110,5 @@ export interface AppSettings {
   };
   assigneeColorMap?: Record<string, number>; // assignee name -> palette index
   autoSave?: boolean; // Default: true
+  autoReload?: boolean; // Default: true
 }

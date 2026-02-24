@@ -122,8 +122,23 @@ export const useFileSystem = () => {
         setHandle(null);
         setFileName(null);
         setIsPermissionRequired(false);
+        setLastModified(null);
         await clearFileHandle();
     }, []);
+
+    // 外部更新チェック
+    const checkFileUpdate = useCallback(async () => {
+        if (!handle || isPermissionRequired) return false;
+        try {
+            const file = await handle.getFile();
+            if (lastModified !== null && file.lastModified > lastModified) {
+                return true;
+            }
+        } catch (error) {
+            console.error('File update check failed:', error);
+        }
+        return false;
+    }, [handle, lastModified, isPermissionRequired]);
 
     return {
         handle,
@@ -133,6 +148,8 @@ export const useFileSystem = () => {
         saveFile,
         reloadFile,
         requestPermission,
-        disconnectFile
+        disconnectFile,
+        checkFileUpdate,
+        lastModified
     };
 };
