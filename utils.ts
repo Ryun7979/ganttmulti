@@ -507,44 +507,34 @@ export const addTimeUnits = (
   return { date: currentDate, timing: currentTiming };
 };
 
-// インポートデータのバリデーション
-export const validateImportData = (content: string, currentSettings: AppSettings): { tasks: Task[], settings: AppSettings | null } => {
-  if (!content || content.trim() === '') {
-    throw new Error('ファイルが空です。');
-  }
-
-  let parsedData;
-  try {
-    parsedData = JSON.parse(content);
-  } catch (jsonError) {
-    throw new Error('ファイルが正しいJSON形式ではありません。\nカンマの不足や括弧の閉じ忘れがないか確認してください。');
+// データの詳細なバリデーションとサニタイズ
+export const validateGanttData = (data: any, currentSettings: AppSettings): { tasks: Task[], settings: AppSettings | null } => {
+  if (typeof data !== 'object' || data === null) {
+    throw new Error('データの形式が正しくありません。');
   }
 
   let extractedTasks: any[] = [];
   let extractedSettings: AppSettings | null = null;
 
   // 形式の判定 (配列: 旧形式 / オブジェクト: 新形式)
-  if (Array.isArray(parsedData)) {
-    extractedTasks = parsedData;
-  } else if (typeof parsedData === 'object' && parsedData !== null) {
-    if (Array.isArray(parsedData.tasks)) {
-      extractedTasks = parsedData.tasks;
-
+  if (Array.isArray(data)) {
+    extractedTasks = data;
+  } else {
+    if (Array.isArray(data.tasks)) {
+      extractedTasks = data.tasks;
       // 設定の抽出
-      if (parsedData.settings) {
-        extractedSettings = { ...DEFAULT_SETTINGS, ...parsedData.settings };
-      } else if (typeof parsedData.appName === 'string' && parsedData.appName.trim() !== '') {
-        extractedSettings = { ...currentSettings, appName: parsedData.appName };
+      if (data.settings && typeof data.settings === 'object') {
+        extractedSettings = { ...DEFAULT_SETTINGS, ...data.settings };
+      } else if (typeof data.appName === 'string' && data.appName.trim() !== '') {
+        extractedSettings = { ...currentSettings, appName: data.appName.trim() };
       }
     } else {
-      throw new Error('データの形式が正しくありません。\n"tasks" プロパティが見つかりません。');
+      throw new Error('データの形式が正しくありません。"tasks" プロパティが見つかりません。');
     }
-  } else {
-    throw new Error('データの形式が正しくありません。\nルート要素はタスク配列またはプロジェクトオブジェクトである必要があります。');
   }
 
   if (extractedTasks.length === 0) {
-    throw new Error('インポートするタスクが見つかりません（リストが空です）。');
+    throw new Error('タスクが見つかりません（リストが空です）。');
   }
 
   const cleanTasks: Task[] = extractedTasks.map((t: any, index: number) => {
@@ -559,13 +549,15 @@ export const validateImportData = (content: string, currentSettings: AppSettings
       throw new Error(`${rowNum}行目 (ID: ${t.id}) のタスク名が無効、または空です。`);
     }
 
-    const startDate = Date.parse(t.startDate);
-    const endDate = Date.parse(t.endDate);
+    const startDateStr = String(t.startDate || '');
+    const endDateStr = String(t.endDate || '');
+    const startDate = Date.parse(startDateStr);
+    const endDate = Date.parse(endDateStr);
 
-    if (!t.startDate || isNaN(startDate)) {
+    if (!startDateStr || isNaN(startDate)) {
       throw new Error(`${rowNum}行目 ${tempName}: 開始日 (${t.startDate}) が無効な日付形式です。YYYY-MM-DD形式を確認してください。`);
     }
-    if (!t.endDate || isNaN(endDate)) {
+    if (!endDateStr || isNaN(endDate)) {
       throw new Error(`${rowNum}行目 ${tempName}: 終了日 (${t.endDate}) が無効な日付形式です。YYYY-MM-DD形式を確認してください。`);
     }
 
@@ -579,7 +571,7 @@ export const validateImportData = (content: string, currentSettings: AppSettings
     }
 
     let workdays: number | undefined;
-    if (typeof t.workdays !== 'undefined') {
+    if (typeof t.workdays !== 'undefined' && t.workdays !== null) {
       const w = Number(t.workdays);
       if (isNaN(w) || w < 0) {
         throw new Error(`${rowNum}行目 ${tempName}: 稼働日 (workdays) は0以上の数値である必要があります。`);
@@ -587,27 +579,44 @@ export const validateImportData = (content: string, currentSettings: AppSettings
       workdays = w;
     }
 
-    let type: 'task' | 'milestone' = (t.type === 'milestone' || t.type === 'task') ? t.type : 'task';
-    let startTime: 'AM' | 'PM' | undefined = (t.startTime === 'AM' || t.startTime === 'PM') ? t.startTime : undefined;
-    let endTime: 'AM' | 'PM' | undefined = (t.endTime === 'AM' || t.endTime === 'PM') ? t.endTime : undefined;
+    const type: 'task' | 'milestone' = (t.type === 'milestone') ? 'milestone' : 'task';
+    const startTime: 'AM' | 'PM' | undefined = (t.startTime === 'AM' || t.startTime === 'PM') ? t.startTime : undefined;
+    const endTime: 'AM' | 'PM' | undefined = (t.endTime === 'AM' || t.endTime === 'PM') ? t.endTime : undefined;
 
     return {
       id: String(t.id),
       name: String(t.name).trim(),
       assignee: t.assignee ? String(t.assignee).trim() : '',
-      startDate: t.startDate,
-      endDate: t.endDate,
+      startDate: startDateStr,
+      endDate: endDateStr,
       progress: progress,
       workdays: workdays,
       type: type,
       startTime: startTime,
       endTime: endTime,
-      note: t.note ? String(t.note) : undefined
+      note: t.note ? String(t.note).trim() : undefined
     };
   });
 
   return { tasks: cleanTasks, settings: extractedSettings };
 };
+
+// インポートデータのバリデーション
+export const validateImportData = (content: string, currentSettings: AppSettings): { tasks: Task[], settings: AppSettings | null } => {
+  if (!content || content.trim() === '') {
+    throw new Error('ファイルが空です。');
+  }
+
+  let parsedData;
+  try {
+    parsedData = JSON.parse(content);
+  } catch (jsonError) {
+    throw new Error('ファイルが正しいJSON形式ではありません。\nカンマの不足や括弧の閉じ忘れがないか確認してください。');
+  }
+
+  return validateGanttData(parsedData, currentSettings);
+};
+
 
 // Legacy support wrapper
 export const addWorkdays = (startDate: Date, workdays: number, settings: AppSettings): Date => {

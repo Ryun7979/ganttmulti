@@ -7,7 +7,7 @@ import { SnapshotDialog } from './components/SnapshotDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Toolbar } from './components/Toolbar';
 import { Task, ViewMode, Snapshot, AppSettings } from './types';
-import { getTimelineRange, generateId, formatDate, addDays, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, getPaletteColor } from './utils';
+import { getTimelineRange, generateId, formatDate, addDays, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, getPaletteColor, validateGanttData } from './utils';
 
 
 import { useGanttExport } from './hooks/useGanttExport';
@@ -185,6 +185,15 @@ const App: React.FC = () => {
 
     try {
       isSavingRef.current = true;
+
+      // 保存直前のバリデーション
+      try {
+        validateGanttData(dataToSave, settings);
+      } catch (valError: any) {
+        handleImportError(`保存データの検証に失敗しました: ${valError.message}`);
+        return;
+      }
+
       const exportData = {
         ...dataToSave,
         exportedAt: new Date().toISOString()
@@ -260,12 +269,13 @@ const App: React.FC = () => {
 
   // オートリロードの監視 (0.5秒毎)
   React.useEffect(() => {
-    if (!handle || isPermissionRequired || !settings.autoReload || isSavingRef.current) return;
-
     const timer = setInterval(async () => {
+      // 保存中、または権限不足、またはオートリロードOFFの場合はスキップ
+      if (isSavingRef.current || isPermissionRequired || !handle || !settings.autoReload) return;
+
       const isUpdated = await checkFileUpdate();
       if (isUpdated) {
-        // 現在のデータが保存済みデータと異なるかチェック（コンフリクト判定）
+        // 現在のデータが最後に保存されたデータと異なるかチェック（未保存変更の判定）
         const dataToCurrent = {
           appName: settings.appName,
           settings: settings,
@@ -280,7 +290,7 @@ const App: React.FC = () => {
         await handleFileSystemReload();
 
         if (hasUnsavedChanges) {
-          handleImportError('オートリロードによって編集中の内容が上書きされました。');
+          showToast('外部での更新により、編集中の内容が上書きされました。');
         }
       }
     }, 500);
