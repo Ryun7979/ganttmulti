@@ -118,7 +118,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     Week: 120,
     Month: 200
   },
-  assigneeColorMap: {}
+  assigneeColorMap: {},
+  autoSave: true
 };
 
 // Replaced simple array export with logic that uses settings (handled in component)

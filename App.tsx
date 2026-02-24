@@ -114,6 +114,7 @@ const App: React.FC = () => {
   }, []);
 
   const {
+    handle,
     fileName,
     isPermissionRequired,
     pickFile,
@@ -136,29 +137,72 @@ const App: React.FC = () => {
     }
   };
 
-  const handleFileSystemSave = async () => {
+  const isSavingRef = useRef(false);
+  const lastSavedDataRef = useRef<string>('');
+  const isInitialLoadRef = useRef(true); // 初回の実行をスキップするためのフラグ
+
+  const handleFileSystemSave = useCallback(async (isAutoArg: boolean | React.MouseEvent = false) => {
+    if (!handle || isSavingRef.current) return;
+
+    // 引数がイベントオブジェクトの場合は手動保存（isAuto = false）として扱う
+    const isAuto = isAutoArg === true;
+
+    const dataToSave = {
+      appName: settings.appName,
+      settings: settings,
+      tasks: tasks.map(t => ({
+        ...t,
+        workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime, t.endTime)
+      }))
+    };
+
+    const dataJson = JSON.stringify(dataToSave);
+    if (isAuto && dataJson === lastSavedDataRef.current) {
+      return; // No changes
+    }
+
     try {
+      isSavingRef.current = true;
       const exportData = {
-        appName: settings.appName,
-        settings: settings,
-        exportedAt: new Date().toISOString(),
-        tasks: tasks.map(t => ({
-          ...t,
-          workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime, t.endTime)
-        }))
+        ...dataToSave,
+        exportedAt: new Date().toISOString()
       };
+
       const success = await saveFile(exportData);
       if (success) {
+        lastSavedDataRef.current = dataJson;
         showToast('保存完了');
       }
     } catch (error: any) {
       if (error.message === 'FILE_CONFLICT') {
         handleImportError('他のユーザーによってファイルが更新されています。コンフリクトを避けるため、一度「リロード」してから再度保存してください。');
       } else {
-        handleImportError(`保存に失敗しました: ${error.message}`);
+        if (!isAuto) {
+          handleImportError(`保存に失敗しました: ${error.message}`);
+        } else {
+          console.error('Auto-save failed:', error);
+        }
       }
+    } finally {
+      isSavingRef.current = false;
     }
-  };
+  }, [handle, settings, tasks, saveFile, showToast]);
+
+  // オートセーブの実行 (デバウンス)
+  React.useEffect(() => {
+    // 起動直後（マウント時）の実行はスキップする
+    if (isInitialLoadRef.current) {
+      isInitialLoadRef.current = false;
+      return;
+    }
+
+    if (settings.autoSave && handle && !isPermissionRequired) {
+      const timer = setTimeout(() => {
+        handleFileSystemSave(true);
+      }, 500); // 0.5秒待機
+      return () => clearTimeout(timer);
+    }
+  }, [tasks, settings, handle, isPermissionRequired, handleFileSystemSave]);
 
   const handleFileSystemReload = async () => {
     try {

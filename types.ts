@@ -109,4 +109,5 @@ export interface AppSettings {
     Month: number; // Default: 120
   };
   assigneeColorMap?: Record<string, number>; // assignee name -> palette index
+  autoSave?: boolean; // Default: true
 }
