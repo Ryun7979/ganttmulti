@@ -152,7 +152,11 @@ const App: React.FC = () => {
         showToast('保存完了');
       }
     } catch (error: any) {
-      handleImportError(`保存に失敗しました: ${error.message}`);
+      if (error.message === 'FILE_CONFLICT') {
+        handleImportError('他のユーザーによってファイルが更新されています。コンフリクトを避けるため、一度「リロード」してから再度保存してください。');
+      } else {
+        handleImportError(`保存に失敗しました: ${error.message}`);
+      }
     }
   };
 

@@ -7,6 +7,7 @@ export const useFileSystem = () => {
     const [handle, setHandle] = useState<FileSystemFileHandle | null>(null);
     const [fileName, setFileName] = useState<string | null>(null);
     const [isPermissionRequired, setIsPermissionRequired] = useState(false);
+    const [lastModified, setLastModified] = useState<number | null>(null);
 
     // 初期化時に保存されたハンドルを読み込む
     useEffect(() => {
@@ -19,7 +20,10 @@ export const useFileSystem = () => {
 
                     // 権限があるか確認
                     const permission = await (savedHandle as any).queryPermission({ mode: 'readwrite' });
-                    if (permission !== 'granted') {
+                    if (permission === 'granted') {
+                        const file = await savedHandle.getFile();
+                        setLastModified(file.lastModified);
+                    } else {
                         setIsPermissionRequired(true);
                     }
                 }
@@ -37,6 +41,8 @@ export const useFileSystem = () => {
             const permission = await (handle as any).requestPermission({ mode: 'readwrite' });
             if (permission === 'granted') {
                 setIsPermissionRequired(false);
+                const file = await handle.getFile();
+                setLastModified(file.lastModified);
                 return true;
             }
         } catch (error) {
@@ -61,6 +67,7 @@ export const useFileSystem = () => {
             await saveFileHandle(newHandle);
 
             const file = await newHandle.getFile();
+            setLastModified(file.lastModified);
             const content = await file.text();
             return validateImportData(content, currentSettings);
         } catch (error: any) {
@@ -76,21 +83,32 @@ export const useFileSystem = () => {
     const saveFile = useCallback(async (data: any) => {
         if (!handle) return false;
         try {
+            // コンフリクトチェック
+            const currentFile = await handle.getFile();
+            if (lastModified !== null && currentFile.lastModified !== lastModified) {
+                throw new Error('FILE_CONFLICT');
+            }
+
             const writable = await (handle as any).createWritable();
             await writable.write(JSON.stringify(data, null, 2));
             await writable.close();
+
+            // 保存後のタイムスタンプを再同期
+            const updatedFile = await handle.getFile();
+            setLastModified(updatedFile.lastModified);
             return true;
         } catch (error) {
             console.error('File save failed:', error);
             throw error;
         }
-    }, [handle]);
+    }, [handle, lastModified]);
 
     // リロード
     const reloadFile = useCallback(async (currentSettings: AppSettings) => {
         if (!handle) return null;
         try {
             const file = await handle.getFile();
+            setLastModified(file.lastModified);
             const content = await file.text();
             return validateImportData(content, currentSettings);
         } catch (error) {
