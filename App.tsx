@@ -7,8 +7,8 @@ import { SnapshotDialog } from './components/SnapshotDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Toolbar } from './components/Toolbar';
 import { Task, ViewMode, Snapshot, AppSettings } from './types';
-import { getTimelineRange, generateId, formatDate, addDays, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, getPaletteColor, validateGanttData } from './utils';
-
+import { getTimelineRange, generateId, formatDate, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, validateGanttData, getPaletteColor } from './utils';
+import { addDays } from './dateUtils'; // Add this
 
 import { useGanttExport } from './hooks/useGanttExport';
 import { useAppPersistence } from './hooks/useAppPersistence';
@@ -16,7 +16,12 @@ import { useSidebarResize } from './hooks/useSidebarResize';
 import { useTaskViewModel } from './hooks/useTaskViewModel';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useFileSystem } from './hooks/useFileSystem';
-import { Plus, Trash2, GripVertical, CheckCircle2, Download, Copy, ChevronDown, ChevronRight } from 'lucide-react';
+import { useAssigneeColors } from './hooks/useAssigneeColors';
+import { useSnapshots } from './hooks/useSnapshots';
+import { useConfirmDialog } from './hooks/useConfirmDialog';
+import { SidebarRow } from './components/gantt/SidebarRow';
+import { Plus, Download, CheckCircle2 } from 'lucide-react';
+
 
 const INITIAL_TASKS: Task[] = [
   { id: '1', name: '市場調査', assignee: '佐藤', startDate: formatDate(new Date()), endDate: formatDate(addDays(new Date(), 4)), progress: 100 },
@@ -24,7 +29,6 @@ const INITIAL_TASKS: Task[] = [
   { id: '3', name: 'クライアント確認', assignee: '田中', startDate: formatDate(addDays(new Date(), 9)), endDate: formatDate(addDays(new Date(), 12)), progress: 0 },
 ];
 
-const SNAPSHOT_STORAGE_KEY = 'ganttmalti-snapshots-v1';
 
 const App: React.FC = () => {
   // --- 1. Core Logic (Persistence & State) ---
@@ -35,43 +39,13 @@ const App: React.FC = () => {
   // Apply Font Size
   React.useEffect(() => {
     const root = document.documentElement;
-    if (settings.fontSize === 'large') {
-      root.style.fontSize = '125%';
-    } else if (settings.fontSize === 'medium') {
-      root.style.fontSize = '112.5%';
-    } else {
-      root.style.fontSize = '100%';
-    }
+    const sizes = { small: '100%', medium: '112.5%', large: '125%' };
+    root.style.fontSize = sizes[settings.fontSize as keyof typeof sizes] || '100%';
   }, [settings.fontSize]);
 
   // --- Assignee Color Mapping Logic ---
-  React.useEffect(() => {
-    const colorMap = { ...(settings.assigneeColorMap || {}) };
-    let hasChanges = false;
+  useAssigneeColors({ tasks, settings, setAppSettings });
 
-    // Get all unique assignees currently in tasks
-    const currentAssignees = Array.from(new Set(tasks.map(t => t.assignee || '')));
-
-    currentAssignees.forEach(name => {
-      if (colorMap[name] === undefined) {
-        // Find next available color index
-        const usedIndices = Object.values(colorMap);
-        let nextIndex = 0;
-        // Simple logic: find first index (0-19) that isn't used much? 
-        // Or just find the smallest index not used, or even simpler: (usedCount % 20)
-        // Here we'll just pick (number of known assignees) % 20
-        const knownCount = Object.keys(colorMap).length;
-        nextIndex = knownCount % 20;
-
-        colorMap[name] = nextIndex;
-        hasChanges = true;
-      }
-    });
-
-    if (hasChanges) {
-      setAppSettings({ ...settings, assigneeColorMap: colorMap });
-    }
-  }, [tasks, settings, setAppSettings]);
 
   // --- 2. Custom Hooks for UI Logic ---
   const {
@@ -102,6 +76,7 @@ const App: React.FC = () => {
     handleExportJSON, handleExportPDF, handleFileChange
   } = useGanttExport({ settings, tasks, setTasks, sidebarWidth });
 
+  const { confirmDialog, openConfirm, closeConfirm } = useConfirmDialog();
   const [toast, setToast] = useState<{ message: string; visible: boolean }>({ message: '', visible: false });
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -112,6 +87,7 @@ const App: React.FC = () => {
       setToast(prev => ({ ...prev, visible: false }));
     }, 3000);
   }, []);
+
 
   const {
     handle,
@@ -220,12 +196,12 @@ const App: React.FC = () => {
   }, [handle, settings, tasks, saveFile, showToast]);
 
   const handleImportError = useCallback((msg: string) => {
-    setConfirmDialog({ isOpen: true, type: 'error', errorMessage: msg });
-  }, []);
+    openConfirm('error', { errorMessage: msg });
+  }, [openConfirm]);
 
   const handleImportSuccess = useCallback(() => {
-    setConfirmDialog({ isOpen: true, type: 'import' });
-  }, []);
+    openConfirm('import');
+  }, [openConfirm]);
 
   const handleFileSystemReload = useCallback(async () => {
     try {
@@ -300,23 +276,10 @@ const App: React.FC = () => {
 
 
   // --- 6. Dialog & Snapshot Logic ---
-  const [snapshots, setSnapshots] = useState<Snapshot[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem(SNAPSHOT_STORAGE_KEY);
-        if (saved) return JSON.parse(saved);
-      } catch (e) { console.error(e); }
-    }
-    return [];
-  });
+  const { snapshots, handleCreateSnapshot: createSnapshotBase, handleDeleteSnapshot } = useSnapshots();
+  // We use confirmDialog/openConfirm defined above to avoid block-scope errors
 
-  const [confirmDialog, setConfirmDialog] = useState<{
-    isOpen: boolean;
-    type: 'single' | 'all' | 'import' | 'error' | 'snapshot_restore' | 'snapshot_delete';
-    taskId?: string;
-    errorMessage?: string;
-    snapshot?: Snapshot;
-  }>({ isOpen: false, type: 'single' });
+
 
   // Update multiple tasks (for bulk drag)
   const handleTasksUpdate = (updatedTasks: Task[]) => {
@@ -404,10 +367,7 @@ const App: React.FC = () => {
 
   // Snapshot Actions
   const handleCreateSnapshot = (name: string) => {
-    const newSnapshot: Snapshot = { id: generateId(), name, timestamp: Date.now(), tasks: structuredClone(tasks) };
-    const updated = [newSnapshot, ...snapshots];
-    setSnapshots(updated);
-    localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(updated));
+    createSnapshotBase(name, tasks);
   };
 
   // Confirm Actions
@@ -415,28 +375,22 @@ const App: React.FC = () => {
     const { type, taskId, snapshot } = confirmDialog;
     if (type === 'all') {
       setTasks([]);
-      // Reset all settings to defaults
       setAppSettings(structuredClone(DEFAULT_SETTINGS));
-      // DISCONNECT FILE tracking on "Delete All"
       disconnectFile();
     }
     else if (type === 'single' && taskId) setTasks(tasks.filter(t => t.id !== taskId));
     else if (type === 'import' && pendingImportTasks) {
       setTasks(pendingImportTasks);
-      if (pendingSettings) {
-        setAppSettings(pendingSettings);
-      }
+      if (pendingSettings) setAppSettings(pendingSettings);
       setPendingImportTasks(null);
       setPendingSettings(null);
     } else if (type === 'snapshot_restore' && snapshot) {
       setTasks(structuredClone(snapshot.tasks));
       setIsSnapshotDialogOpen(false);
     } else if (type === 'snapshot_delete' && snapshot) {
-      const updated = snapshots.filter(s => s.id !== snapshot.id);
-      setSnapshots(updated);
-      localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(updated));
+      handleDeleteSnapshot(snapshot.id);
     }
-    setConfirmDialog({ ...confirmDialog, isOpen: false });
+    closeConfirm();
   };
 
 
@@ -525,7 +479,7 @@ const App: React.FC = () => {
         onExportPDF={handleExportPDF}
         onExportJSON={handleExportJSON}
         onImportClick={handleFileSystemImport}
-        onDeleteAll={() => setConfirmDialog({ isOpen: true, type: 'all' })}
+        onDeleteAll={() => openConfirm('all')}
         onNewTask={() => { setEditingTask(null); setIsFormOpen(true); }}
         fileName={fileName}
         onSaveFile={handleFileSystemSave}
@@ -555,92 +509,25 @@ const App: React.FC = () => {
                 <div className="h-10 bg-gray-50 border-b border-gray-200 flex items-center px-2 font-semibold text-xs text-gray-500 uppercase tracking-wider sticky top-0 z-30">
                   <span className="w-8"></span><span className="flex-1">タスク名</span><span className="w-12 text-right">稼働日</span><span className="w-20 text-right">担当者</span><span className="w-14"></span>
                 </div>
-                {displayItems.map((item, index) => {
-                  // --- Render Group Header ---
-                  if ('type' in item && item.type === 'group') {
-                    return (
-                      <div
-                        key={item.id}
-                        className="h-8 bg-gray-50 border-b border-gray-200 flex items-center px-4 font-bold text-gray-600 text-xs sticky top-10 z-20 cursor-pointer hover:bg-gray-100 transition-colors select-none"
-                        onClick={() => toggleGroup(item.id)}
-                      >
-                        {item.isCollapsed ? (
-                          <ChevronRight size={14} className="mr-1 text-gray-400" />
-                        ) : (
-                          <ChevronDown size={14} className="mr-1 text-gray-400" />
-                        )}
-                        {item.title}
-                      </div>
-                    );
-                  }
-
-                  // --- Render Task Item ---
-                  const task = item as Task;
-                  const isCompleted = task.progress === 100;
-                  const isDraggedItem = draggingTaskIds ? draggingTaskIds.has(task.id) : draggedTaskIndex === index;
-                  const isSelected = selectedTaskIds.has(task.id);
-                  const isMilestone = task.type === 'milestone';
-
-                  const assigneeColorIndex = settings.assigneeColorMap?.[task.assignee || ''] ?? 0;
-                  const assigneeColor = getPaletteColor(assigneeColorIndex, settings.assigneePalette);
-
-                  return (
-                    <div key={task.id}
-                      draggable={groupBy === 'default'}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
-                      onDragEnd={handleDragEnd}
-                      className={`flex items-center px-2 border-b border-gray-100 transition-all duration-200 group relative
-                        ${isDraggedItem
-                          ? 'bg-blue-50 border-2 border-dashed border-blue-400 opacity-60 shadow-inner' // Active Drag Item (Placeholder)
-                          : isCompleted
-                            ? 'bg-gray-100'
-                            : isSelected
-                              ? 'bg-blue-100/50 hover:bg-blue-100' // Selected
-                              : 'hover:bg-blue-50/50 hover:shadow-sm' // Normal Item
-                        }
-                        ${groupBy === 'assignee' && !isCompleted ? 'hover:bg-gray-50' : ''}
-                      `}
-                      style={{ height: `${settings.rowHeight || 48}px` }}
-                      onClick={(e) => {
-                        // Single click -> Select
-                        // Ctrl+Click -> Toggle
-                        // Shift+Click -> Range
-                        e.stopPropagation();
-                        toggleTaskSelection(task.id, e.ctrlKey || e.metaKey, e.shiftKey);
-                      }}
-                      onDoubleClick={() => { setEditingTask(task); setIsFormOpen(true); }}
-                    >
-                      <div className={`w-8 flex items-center justify-center transition-colors 
-                        ${groupBy === 'default'
-                          ? isDraggedItem ? 'text-blue-500 cursor-grabbing' : 'text-gray-300 cursor-grab group-hover:text-blue-400'
-                          : 'cursor-default opacity-20'
-                        }
-                      `}>
-                        <GripVertical size={16} />
-                      </div>
-                      <div className="flex-1 min-w-0 pr-2 cursor-pointer" title="ダブルクリックして編集">
-                        <p
-                          className={`text-sm font-medium truncate transition-colors ${isCompleted ? 'text-gray-400 line-through' : 'text-gray-900'}`}
-                          style={isMilestone && !isCompleted ? { color: assigneeColor.bar } : {}}
-                        >
-                          {task.name}
-                        </p>
-                        <p className={`text-[10px] truncate ${isCompleted ? 'text-gray-400' : 'text-gray-500'}`}>
-                          {isMilestone ? task.endDate : `${task.startDate} - ${task.endDate}`}
-                        </p>
-                      </div>
-                      <div className={`w-12 text-right text-xs truncate ${isCompleted ? 'text-gray-400' : 'text-gray-600'}`}>
-                        {isMilestone ? 'M' : calculateWorkdays(parseDate(task.startDate), parseDate(task.endDate), settings, task.startTime, task.endTime)}
-                      </div>
-                      <div className={`w-20 text-right text-xs truncate mr-2 cursor-pointer ${isCompleted ? 'text-gray-400' : (groupBy === 'assignee' ? 'font-bold text-blue-700' : 'text-gray-600')}`}>{task.assignee}</div>
-                      <div className="flex items-center opacity-0 group-hover:opacity-100 transition-all gap-1">
-                        <button onClick={() => handleDuplicateTask(task.id)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded" title="複製"><Copy size={14} /></button>
-                        <button onClick={() => setConfirmDialog({ isOpen: true, type: 'single', taskId: task.id })} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded" title="削除"><Trash2 size={14} /></button>
-                      </div>
-                    </div>
-                  );
-                })}
+                {displayItems.map((item, index) => (
+                  <SidebarRow
+                    key={item.id}
+                    item={item}
+                    index={index}
+                    settings={settings}
+                    groupBy={groupBy}
+                    isDraggedItem={draggingTaskIds ? draggingTaskIds.has(item.id) : draggedTaskIndex === index}
+                    isSelected={selectedTaskIds.has(item.id)}
+                    onToggleGroup={toggleGroup}
+                    onDragStart={handleDragStart}
+                    onDragOver={handleDragOver}
+                    onDragEnd={handleDragEnd}
+                    onToggleSelection={toggleTaskSelection}
+                    onEditTask={(task) => { setEditingTask(task); setIsFormOpen(true); }}
+                    onDuplicateTask={handleDuplicateTask}
+                    onDeleteRequest={(id) => openConfirm('single', { taskId: id })}
+                  />
+                ))}
                 <div className="h-6 flex-shrink-0" aria-hidden="true" />
               </div>
             </div>
@@ -675,7 +562,8 @@ const App: React.FC = () => {
       </footer>
 
       {isFormOpen && <TaskForm initialData={editingTask} onSave={handleSaveTask} onClose={() => { setIsFormOpen(false); setEditingTask(null); }} settings={settings} />}
-      <SnapshotDialog isOpen={isSnapshotDialogOpen} onClose={() => setIsSnapshotDialogOpen(false)} snapshots={snapshots} onCreateSnapshot={handleCreateSnapshot} onRestoreSnapshot={(s) => setConfirmDialog({ isOpen: true, type: 'snapshot_restore', snapshot: s })} onDeleteSnapshot={(id) => { const s = snapshots.find(x => x.id === id); if (s) setConfirmDialog({ isOpen: true, type: 'snapshot_delete', snapshot: s }); }} />
+      <SnapshotDialog isOpen={isSnapshotDialogOpen} onClose={() => setIsSnapshotDialogOpen(false)} snapshots={snapshots} onCreateSnapshot={handleCreateSnapshot} onRestoreSnapshot={(s) => openConfirm('snapshot_restore', { snapshot: s })} onDeleteSnapshot={(id) => { const s = snapshots.find(x => x.id === id); if (s) openConfirm('snapshot_delete', { snapshot: s }); }} />
+
       <SettingsDialog
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -683,10 +571,19 @@ const App: React.FC = () => {
         onSave={handleSaveSettings}
         onExportJSON={handleExportJSON}
         onImportClick={handleFileSystemImport}
-        onDeleteAll={() => setConfirmDialog({ isOpen: true, type: 'all' })}
+        onDeleteAll={() => openConfirm('all')}
       />
 
-      <ConfirmDialog isOpen={confirmDialog.isOpen} title={dialogContent.title} message={dialogContent.message} confirmLabel={dialogContent.confirmLabel} confirmVariant={dialogContent.confirmVariant} showCancel={dialogContent.showCancel} onConfirm={executeConfirmAction} onCancel={() => setConfirmDialog({ ...confirmDialog, isOpen: false })} />
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        title={dialogContent.title}
+        message={dialogContent.message}
+        confirmLabel={dialogContent.confirmLabel}
+        confirmVariant={dialogContent.confirmVariant}
+        showCancel={dialogContent.showCancel}
+        onConfirm={executeConfirmAction}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 };

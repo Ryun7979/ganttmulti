@@ -1,4 +1,14 @@
 import { Task, ViewMode, AppSettings, ColorSet } from './types';
+import { parseDate, formatDate, addDays, diffDays } from './dateUtils';
+import { isHoliday, getHolidaysForYear, isEvent, isWeekend } from './holidayUtils';
+
+export { parseDate, formatDate, addDays, diffDays, isHoliday, getHolidaysForYear, isEvent, isWeekend };
+
+// For backward compatibility
+export const addWorkdays = (startDate: Date, workdays: number, settings: AppSettings): Date => {
+  return calculateEndDate(startDate, workdays, settings).date;
+};
+
 
 export const CELL_WIDTH = 38; // Legacy default, replaced by VIEW_SETTINGS
 
@@ -129,28 +139,7 @@ export const getPaletteColor = (index: number, palette: ColorSet[] = DEFAULT_PAL
   return palette[index % palette.length];
 };
 
-export const parseDate = (dateStr: string): Date => {
-  const d = new Date(dateStr);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-};
-
-export const formatDate = (date: Date): string => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-};
-
-export const addDays = (date: Date, days: number): Date => {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-};
-
-export const diffDays = (d1: Date, d2: Date): number => {
-  const oneDay = 24 * 60 * 60 * 1000;
-  return Math.round((d1.getTime() - d2.getTime()) / oneDay);
-};
+// Basic date utilities are now in dateUtils.ts
 
 export const getTimelineRange = (tasks: Task[], viewMode: ViewMode) => {
   let start: Date;
@@ -213,118 +202,9 @@ export const generateTicks = (start: Date, end: Date, viewMode: ViewMode): Date[
 
 export const generateId = () => Math.random().toString(36).substr(2, 9);
 
-// Dynamic Japanese Holiday Calculation
+// Holiday calculation logic moved to holidayUtils.ts
 
-const HOLIDAY_CACHE = new Map<number, Set<string>>();
-
-const getVernalEquinoxDay = (year: number): number => {
-  return Math.floor(20.8431 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
-};
-
-const getAutumnalEquinoxDay = (year: number): number => {
-  return Math.floor(23.2488 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
-};
-
-const getHolidaysForYear = (year: number): Set<string> => {
-  if (HOLIDAY_CACHE.has(year)) {
-    return HOLIDAY_CACHE.get(year)!;
-  }
-
-  const holidays = new Set<string>();
-  const addDate = (m: number, d: number) => {
-    holidays.add(`${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
-  };
-
-  addDate(1, 1);
-  addDate(2, 11);
-  addDate(2, 23);
-  addDate(4, 29);
-  addDate(5, 3);
-  addDate(5, 4);
-  addDate(5, 5);
-  addDate(8, 11);
-  addDate(11, 3);
-  addDate(11, 23);
-
-  addDate(3, getVernalEquinoxDay(year));
-  addDate(9, getAutumnalEquinoxDay(year));
-
-  const addHappyMonday = (month: number, weekNum: number) => {
-    const firstDay = new Date(year, month - 1, 1).getDay();
-    let firstMondayDate = 1 + (1 - firstDay + 7) % 7;
-    const targetDate = firstMondayDate + (weekNum - 1) * 7;
-    addDate(month, targetDate);
-  };
-
-  addHappyMonday(1, 2);
-  addHappyMonday(7, 3);
-  addHappyMonday(9, 3);
-  addHappyMonday(10, 2);
-
-  const sortedBaseHolidays = Array.from(holidays).sort();
-  const substituteHolidays = new Set<string>();
-
-  sortedBaseHolidays.forEach(dateStr => {
-    const d = new Date(dateStr);
-    if (d.getDay() === 0) {
-      let nextDay = new Date(d);
-      nextDay.setDate(nextDay.getDate() + 1);
-      while (holidays.has(formatDate(nextDay))) {
-        nextDay.setDate(nextDay.getDate() + 1);
-      }
-      substituteHolidays.add(formatDate(nextDay));
-    }
-  });
-
-  const citizensHolidays = new Set<string>();
-  const combinedHolidays = new Set([...holidays, ...substituteHolidays]);
-
-  const firstDaySep = new Date(year, 8, 1).getDay();
-  const firstMondaySep = 1 + (1 - firstDaySep + 7) % 7;
-  const respectAgedDay = firstMondaySep + 14;
-
-  const autumnDay = getAutumnalEquinoxDay(year);
-
-  if (autumnDay - respectAgedDay === 2) {
-    const sandwichDay = respectAgedDay + 1;
-    const sandwichStr = `${year}-09-${String(sandwichDay).padStart(2, '0')}`;
-    if (!combinedHolidays.has(sandwichStr)) {
-      citizensHolidays.add(sandwichStr);
-    }
-  }
-
-  const finalSet = new Set([...combinedHolidays, ...citizensHolidays]);
-  HOLIDAY_CACHE.set(year, finalSet);
-  return finalSet;
-};
-
-// Helper to check if a date is a holiday (Japanese or Custom)
-// This strictly checks if it IS a holiday, not if it is a workday.
-export const isHoliday = (date: Date, customHolidays: string[] = []): boolean => {
-  const dateStr = formatDate(date);
-  // Check custom holidays first
-  if (customHolidays.includes(dateStr)) return true;
-
-  // Check standard Japanese holidays
-  const year = date.getFullYear();
-  const holidays = getHolidaysForYear(year);
-  return holidays.has(dateStr);
-};
-
-// Helper to check if a date is a custom event
-export const isEvent = (date: Date, customEvents: string[] = []): boolean => {
-  const dateStr = formatDate(date);
-  return customEvents.includes(dateStr);
-};
-
-// Helper to check if a date is weekend
-export const isWeekend = (date: Date): boolean => {
-  const day = date.getDay();
-  return day === 0 || day === 6;
-};
-
-// For backward compatibility (deprecated use)
-export const isJapaneseHoliday = (date: Date) => isHoliday(date);
+// Deprecated functions removed
 
 // Helper to check if a date is a workday based on settings
 export const isWorkday = (date: Date, settings: AppSettings): boolean => {
@@ -618,7 +498,4 @@ export const validateImportData = (content: string, currentSettings: AppSettings
 };
 
 
-// Legacy support wrapper
-export const addWorkdays = (startDate: Date, workdays: number, settings: AppSettings): Date => {
-  return calculateEndDate(startDate, workdays, settings).date;
-};
+// Legacy support removed
