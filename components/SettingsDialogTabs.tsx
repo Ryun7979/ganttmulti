@@ -12,18 +12,6 @@ export const GeneralSettingsTab: React.FC<{
 }> = ({ settings, onChange }) => (
     <div className="space-y-4">
         <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-700">アプリケーション名</label>
-            <input
-                type="text"
-                value={settings.appName || ''}
-                onChange={(e) => onChange({ ...settings, appName: e.target.value })}
-                placeholder="例: GanttMalti"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-            />
-            <p className="text-xs text-gray-500">画面左上に表示されるタイトルです。</p>
-        </div>
-
-        <div className="space-y-2">
             <label className="text-sm font-medium text-gray-700">日の最小単位</label>
             <select
                 value={settings.minDayUnit || 1}
@@ -564,7 +552,7 @@ export const ManualTab: React.FC = () => (
             <section className="mb-6">
                 <h4 className="font-bold text-gray-900 mb-2">1. 基本操作</h4>
                 <ul className="list-disc pl-5 space-y-1 text-sm">
-                    <li><span className="font-semibold">タスクの追加:</span> 画面右下の「新規」ボタン、または「最初のタスクを作成」から行います。</li>
+                    <li><span className="font-semibold">タスクの追加:</span> ヘッダー右側の「新規」ボタン、またはリスト下の「最初のタスクを作成」から行います。</li>
                     <li><span className="font-semibold">マイルストーン:</span> 新規作成・編集時に「マイルストーン」を選択すると、期間を持たないポイント（〆切など）を設定できます。</li>
                     <li><span className="font-semibold">タスクの編集:</span> ガントチャート上のバーやリストをダブルクリックします。</li>
                     <li><span className="font-semibold">タスクの移動:</span> バーをドラッグして日程を変更できます。</li>
@@ -594,9 +582,12 @@ export const ManualTab: React.FC = () => (
                 <h4 className="font-bold text-gray-900 mb-2">4. データ管理・設定</h4>
                 <ul className="list-disc pl-5 space-y-1 text-sm">
                     <li><span className="font-semibold">稼働日設定:</span> 「一般」タブで、土日・祝日・カスタム休日を稼働日とするか（工数計算に含めるか）を設定できます。</li>
-                    <li><span className="font-semibold">Undo/Redo:</span> 矢印ボタンで操作を元に戻せます。</li>
+                    <li><span className="font-semibold">Undo/Redo:</span> キーボードの <kbd className="px-1 py-0.5 border rounded bg-gray-50 text-[10px]">Ctrl+Z</kbd>（元に戻す）、<kbd className="px-1 py-0.5 border rounded bg-gray-50 text-[10px]">Ctrl+Y</kbd>（やり直し）で行えます。</li>
+                    <li><span className="font-semibold">ファイルの保存・更新:</span> JSONインポート後はヘッダーにファイル名が表示され、手動での「上書き保存」や「リロード」が可能になります。</li>
+                    <li><span className="font-semibold">オートセーブ:</span> 設定でONにすると、変更時に自動的にインポート元のファイルを上書き保存します。</li>
+                    <li><span className="font-semibold">オートリロード:</span> 設定でONにすると、外部でファイルが更新された際に自動的に最新の状態を読み込みます。</li>
                     <li><span className="font-semibold">一時保存:</span> 「一時保存」ボタンでスナップショットを作成し、後で復元できます。</li>
-                    <li><span className="font-semibold">インポート/エクスポート:</span> JSON形式でバックアップ、PDF形式で画像保存が可能です。</li>
+                    <li><span className="font-semibold">インポート/エクスポート:</span> JSON形式でのバックアップ、PDF形式での画像保存が可能です。</li>
                 </ul>
             </section>
 
@@ -606,11 +597,25 @@ export const ManualTab: React.FC = () => (
 );
 
 export const FileSettingsTab: React.FC<{
+    settings: AppSettings;
+    onChange: (settings: AppSettings) => void;
     onExportJSON: () => void;
     onImportClick: () => void;
     onDeleteAll: () => void;
-}> = ({ onExportJSON, onImportClick, onDeleteAll }) => (
+}> = ({ settings, onChange, onExportJSON, onImportClick, onDeleteAll }) => (
     <div className="space-y-6">
+        <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">プロジェクト名</label>
+            <input
+                type="text"
+                value={settings.appName || ''}
+                onChange={(e) => onChange({ ...settings, appName: e.target.value })}
+                placeholder="例: GanttMalti"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+            />
+            <p className="text-xs text-gray-500">画面左上に表示されるタイトルです。</p>
+        </div>
+
         <div className="bg-white border rounded-lg p-4 space-y-4 shadow-sm">
             <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
                 <Download size={18} className="text-blue-500" />
@@ -631,10 +636,10 @@ export const FileSettingsTab: React.FC<{
                 データの初期化
             </h3>
             <p className="text-xs text-red-700">
-                全てのタスクデータを削除し、アプリケーション設定（名前、カラーパレット、休日・イベント設定）を全て初期状態に戻します。
+                全てのタスクデータを削除し、アプリケーション設定（プロジェクト名、カラーパレット、休日・イベント設定など）を全て初期状態に戻します。
                 <br /><strong>※この操作は取り消せません。</strong>
             </p>
-            <Button variant="danger" onClick={onDeleteAll} icon={<Trash2 size={16} />}>全てのデータを削除</Button>
+            <Button variant="danger" onClick={onDeleteAll} icon={<Trash2 size={16} />}>全てのデータを削除（初期化）</Button>
         </div>
     </div>
 );

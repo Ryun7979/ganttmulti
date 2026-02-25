@@ -413,9 +413,6 @@ export const validateGanttData = (data: any, currentSettings: AppSettings): { ta
     }
   }
 
-  if (extractedTasks.length === 0) {
-    throw new Error('タスクが見つかりません（リストが空です）。');
-  }
 
   const cleanTasks: Task[] = extractedTasks.map((t: any, index: number) => {
     const rowNum = index + 1;

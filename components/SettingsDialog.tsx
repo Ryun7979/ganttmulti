@@ -25,7 +25,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onImportClick,
   onDeleteAll
 }) => {
-  const [activeTab, setActiveTab] = useState<'general' | 'assignee' | 'palette' | 'calendar' | 'manual' | 'file'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'assignee' | 'palette' | 'calendar' | 'manual' | 'file'>('file');
   const [localSettings, setLocalSettings] = useState<AppSettings>(() => structuredClone(settings));
   const [newHoliday, setNewHoliday] = useState('');
   const [holidayError, setHolidayError] = useState<string | null>(null);
@@ -93,11 +93,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
 
   const tabs = [
+    { id: 'file', label: 'ファイル' },
     { id: 'general', label: '一般' },
     { id: 'assignee', label: '担当者設定' },
     { id: 'palette', label: 'カラーパレット' },
     { id: 'calendar', label: 'カレンダー設定' },
-    { id: 'file', label: 'ファイル設定' },
     { id: 'manual', label: 'マニュアル' },
   ];
 
@@ -147,6 +147,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           {activeTab === 'manual' && <ManualTab />}
           {activeTab === 'file' && (
             <FileSettingsTab
+              settings={localSettings}
+              onChange={setLocalSettings}
               onExportJSON={onExportJSON}
               onImportClick={onImportClick}
               onDeleteAll={() => { onClose(); onDeleteAll(); }}

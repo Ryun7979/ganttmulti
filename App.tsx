@@ -440,7 +440,7 @@ const App: React.FC = () => {
       }
       case 'snapshot_restore': return { title: 'データの復元', message: `「${confirmDialog.snapshot?.name}」を復元しますか？`, confirmLabel: '復元', confirmVariant: 'primary' as const, showCancel: true };
       case 'snapshot_delete': return { title: 'データの削除', message: `「${confirmDialog.snapshot?.name}」を削除しますか？`, confirmLabel: '削除', confirmVariant: 'danger' as const, showCancel: true };
-      case 'all': return { title: '全削除', message: '全てのタスクを削除しますか？\n（アプリケーション名、カラー設定、カスタム休日なども全て初期化されます）', confirmLabel: '削除', confirmVariant: 'danger' as const, showCancel: true };
+      case 'all': return { title: '全削除（初期化）', message: '全てのタスクを削除し、アプリケーション設定（プロジェクト名、カラー設定、休日・イベント設定など）を全て初期状態に戻しますか？\nこの操作は取り消せません。', confirmLabel: '削除', confirmVariant: 'danger' as const, showCancel: true };
       default: return { title: '削除', message: 'このタスクを削除しますか？', confirmLabel: '削除', confirmVariant: 'danger' as const, showCancel: true };
     }
   };
