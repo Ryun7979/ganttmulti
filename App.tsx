@@ -120,13 +120,6 @@ const App: React.FC = () => {
         setPendingImportTasks(result.tasks);
         setPendingSettings(result.settings);
 
-        // インポート成功時に最後の保存状態を更新（オートセーブ抑制のため）
-        const dataToSync = {
-          appName: result.settings?.appName || settings.appName,
-          settings: result.settings || settings,
-          tasks: result.tasks
-        };
-        lastSavedDataRef.current = JSON.stringify(dataToSync);
 
         handleImportSuccess();
       }
@@ -138,6 +131,7 @@ const App: React.FC = () => {
   const isSavingRef = useRef(false);
   const lastSavedDataRef = useRef<string>('');
   const isInitialLoadRef = useRef(true); // 初回の実行をスキップするためのフラグ
+  const skipNextAutoSaveRef = useRef(false); // 次のオートセーブを強制的にスキップするフラグ
 
   const handleFileSystemSave = useCallback(async (isAutoArg: boolean | React.MouseEvent = false) => {
     if (!handle || isSavingRef.current) return;
@@ -219,6 +213,7 @@ const App: React.FC = () => {
           tasks: result.tasks
         };
         lastSavedDataRef.current = JSON.stringify(dataToSync);
+        skipNextAutoSaveRef.current = true;
 
         showToast('更新完了');
       }
@@ -236,6 +231,10 @@ const App: React.FC = () => {
     }
 
     if (settings.autoSave && handle && !isPermissionRequired) {
+      if (skipNextAutoSaveRef.current) {
+        skipNextAutoSaveRef.current = false;
+        return;
+      }
       const timer = setTimeout(() => {
         handleFileSystemSave(true);
       }, 500); // 0.5秒待機
@@ -382,6 +381,16 @@ const App: React.FC = () => {
     else if (type === 'import' && pendingImportTasks) {
       setTasks(pendingImportTasks);
       if (pendingSettings) setAppSettings(pendingSettings);
+
+      // インポート確定時に最後の保存状態を更新（オートセーブ抑制のため）
+      const dataToSync = {
+        appName: pendingSettings?.appName || settings.appName,
+        settings: pendingSettings || settings,
+        tasks: pendingImportTasks
+      };
+      lastSavedDataRef.current = JSON.stringify(dataToSync);
+      skipNextAutoSaveRef.current = true;
+
       setPendingImportTasks(null);
       setPendingSettings(null);
     } else if (type === 'snapshot_restore' && snapshot) {
