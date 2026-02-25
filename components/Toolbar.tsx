@@ -64,7 +64,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         )}
       </div>
 
-      <div className="flex items-center justify-center flex-1">
+      <div className="flex items-center justify-center flex-1 gap-4">
+        {/* Layout Spacer to balance the New button on the right */}
+        <div className="w-[114px] hidden lg:block"></div>
+
         {fileName ? (
           <div className="flex items-center gap-1 bg-blue-50/50 p-1 rounded-lg border border-blue-100 shadow-sm animate-in fade-in slide-in-from-top-1 duration-300">
             <button
@@ -135,6 +138,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             JSONインポート
           </Button>
         )}
+
+        <Button
+          onClick={onNewTask}
+          icon={<Plus size={16} />}
+          className="px-10 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all"
+        >
+          新規
+        </Button>
       </div>
 
       {/* Right Section: Settings, Modes, Actions */}
@@ -157,7 +168,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
         <div className="flex gap-2 shrink-0 pl-2 ml-2 border-l border-gray-200">
           {tasks.length > 0 && <Button variant="danger" size="sm" onClick={onDeleteAll} icon={<Trash2 size={16} />}>全削除</Button>}
-          <Button onClick={onNewTask} icon={<Plus size={16} />}>新規</Button>
         </div>
       </div>
     </header>
