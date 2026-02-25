@@ -142,7 +142,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <Button
           onClick={onNewTask}
           icon={<Plus size={16} />}
-          className="px-10 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all"
+          className="px-10 shadow-md hover:shadow-lg transition-all"
         >
           新規
         </Button>
