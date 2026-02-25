@@ -207,36 +207,34 @@ export const generateId = () => Math.random().toString(36).substr(2, 9);
 // Deprecated functions removed
 
 // Helper to check if a date is a workday based on settings
+// Helper to check if a date is a workday based on settings
 export const isWorkday = (date: Date, settings: AppSettings): boolean => {
   const dateStr = formatDate(date);
   const { workdayConfig, customHolidays } = settings;
 
-  // 1. Custom Holidays
+  // 1. Custom Holidays (Considered as Holidays if workdayConfig.custom is false)
   if (customHolidays.includes(dateStr)) {
     return workdayConfig.custom;
   }
 
   // 2. National Holidays
-  // We check purely against Japanese holidays here, disregarding strict custom holiday overrides above
-  // because we already handled the "Custom as Holiday" case.
-  // Although `isHoliday` includes custom logic, we want pure Japanese holiday logic + Config.
-  const year = date.getFullYear();
-  const japHolidays = getHolidaysForYear(year);
-  if (japHolidays.has(dateStr)) {
+  if (isHoliday(date, settings)) {
     return workdayConfig.holidays;
   }
 
-  // 3. Days of week
+  // 3. Weekends / Days of week
   const day = date.getDay();
-  if (day === 0) return workdayConfig.sunday;
-  if (day === 6) return workdayConfig.saturday;
-  if (day === 1) return workdayConfig.monday;
-  if (day === 2) return workdayConfig.tuesday;
-  if (day === 3) return workdayConfig.wednesday;
-  if (day === 4) return workdayConfig.thursday;
-  if (day === 5) return workdayConfig.friday;
+  const dayMap: Record<number, keyof typeof workdayConfig> = {
+    0: 'sunday',
+    1: 'monday',
+    2: 'tuesday',
+    3: 'wednesday',
+    4: 'thursday',
+    5: 'friday',
+    6: 'saturday'
+  };
 
-  return true;
+  return !!workdayConfig[dayMap[day]];
 };
 
 // Helper to calculate workdays between two dates (inclusive)
@@ -459,6 +457,21 @@ export const validateGanttData = (data: any, currentSettings: AppSettings): { ta
     const type: 'task' | 'milestone' = (t.type === 'milestone') ? 'milestone' : 'task';
     const startTime: 'AM' | 'PM' | undefined = (t.startTime === 'AM' || t.startTime === 'PM') ? t.startTime : undefined;
     const endTime: 'AM' | 'PM' | undefined = (t.endTime === 'AM' || t.endTime === 'PM') ? t.endTime : undefined;
+
+    // --- データ整合性チェック (日の最小単位との不整合) ---
+    const activeSettings = extractedSettings || currentSettings;
+    if (activeSettings.minDayUnit >= 1) {
+      const isFractionalTime = startTime === 'PM' || endTime === 'AM';
+      const isFractionalWorkdays = workdays !== undefined && !Number.isInteger(workdays);
+
+      if (isFractionalTime || isFractionalWorkdays) {
+        let errorMsg = `${rowNum}行目 ${tempName}: 日の最小単位が 1 日（整数日）に設定されていますが、`;
+        if (isFractionalTime) errorMsg += `半日単位の時刻設定（開始 PM または 終了 AM）が含まれています。`;
+        if (isFractionalWorkdays) errorMsg += (isFractionalTime ? ' また、' : '') + `稼働日 (${workdays}) が整数ではありません。`;
+        errorMsg += `\n\n【対処法】\n設定画面で「日の最小単位」を 0.5 日に変更するか、各タスクの開始・終了時刻を「全日（開始 AM / 終了 PM）」に修正してください。`;
+        throw new Error(errorMsg);
+      }
+    }
 
     return {
       id: String(t.id),

@@ -207,7 +207,7 @@ export const useGanttExport = ({ settings, tasks, setTasks, sidebarWidth }: UseG
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, onSuccess: () => void, onError: (msg: string) => void) => {
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, onSuccess: (tasks: Task[], settings: AppSettings | null) => void, onError: (msg: string) => void) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -227,7 +227,7 @@ export const useGanttExport = ({ settings, tasks, setTasks, sidebarWidth }: UseG
 
         setPendingImportTasks(cleanTasks);
         setPendingSettings(extractedSettings);
-        onSuccess();
+        onSuccess(cleanTasks, extractedSettings);
       } catch (error: any) {
         console.error('Import Error:', error);
         onError(error.message || '不明なエラーが発生しました。');

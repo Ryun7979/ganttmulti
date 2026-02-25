@@ -9,6 +9,8 @@ export interface ConfirmDialogState {
     taskId?: string;
     errorMessage?: string;
     snapshot?: Snapshot;
+    importTasks?: any[];
+    importSettings?: any;
 }
 
 export const useConfirmDialog = () => {

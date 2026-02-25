@@ -86,9 +86,10 @@ export const getHolidaysForYear = (year: number): Set<string> => {
     return finalSet;
 };
 
-export const isHoliday = (date: Date, customHolidays: string[] = []): boolean => {
+// Helper to check if a date is a holiday based on settings
+export const isHoliday = (date: Date, settings: { customHolidays: string[] }): boolean => {
     const dateStr = formatDate(date);
-    if (customHolidays.includes(dateStr)) return true;
+    if (settings.customHolidays.includes(dateStr)) return true;
 
     const year = date.getFullYear();
     const holidays = getHolidaysForYear(year);

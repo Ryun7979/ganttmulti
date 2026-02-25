@@ -36,6 +36,12 @@ const App: React.FC = () => {
     tasks, setTasks, undo, redo, canUndo, canRedo, settings, setAppSettings
   } = useAppPersistence(INITIAL_TASKS);
 
+  const isSavingRef = useRef(false);
+  const lastSavedDataRef = useRef<string>('');
+  const isInitialLoadRef = useRef(true); // 初回の実行をスキップするためのフラグ
+  const skipAutoSaveUntilRef = useRef<number>(0); // 指定時刻までオートセーブをスキップ
+  const isImportingRef = useRef(false); // インポート処理中（ダイアログ待機含む）フラグ
+
   // Apply Font Size
   React.useEffect(() => {
     const root = document.documentElement;
@@ -115,23 +121,26 @@ const App: React.FC = () => {
 
   const handleFileSystemImport = async () => {
     try {
+      isImportingRef.current = true; // オートセーブを一時ロック
       const result = await pickFile(settings);
       if (result) {
+        // 設定がある場合は一時保存し、ダイアログに渡す
         setPendingImportTasks(result.tasks);
         setPendingSettings(result.settings);
 
-
-        handleImportSuccess();
+        openConfirm('import', {
+          importTasks: result.tasks,
+          importSettings: result.settings || undefined
+        });
+      } else {
+        isImportingRef.current = false; // キャンセル時はロック解除
       }
     } catch (error: any) {
+      isImportingRef.current = false; // エラー時もロック解除
       handleImportError(error.message);
     }
   };
 
-  const isSavingRef = useRef(false);
-  const lastSavedDataRef = useRef<string>('');
-  const isInitialLoadRef = useRef(true); // 初回の実行をスキップするためのフラグ
-  const skipNextAutoSaveRef = useRef(false); // 次のオートセーブを強制的にスキップするフラグ
 
   const handleFileSystemSave = useCallback(async (isAutoArg: boolean | React.MouseEvent = false) => {
     if (!handle || isSavingRef.current) return;
@@ -193,19 +202,21 @@ const App: React.FC = () => {
     openConfirm('error', { errorMessage: msg });
   }, [openConfirm]);
 
-  const handleImportSuccess = useCallback(() => {
-    openConfirm('import');
+  const handleImportSuccess = useCallback((itasks: Task[], isettings: AppSettings | null) => {
+    isImportingRef.current = true; // オートセーブをロック
+    setPendingImportTasks(itasks);
+    setPendingSettings(isettings);
+
+    openConfirm('import', {
+      importTasks: itasks,
+      importSettings: isettings || undefined
+    });
   }, [openConfirm]);
 
   const handleFileSystemReload = useCallback(async () => {
     try {
       const result = await reloadFile(settings);
       if (result) {
-        setTasks(result.tasks);
-        if (result.settings) {
-          setAppSettings(result.settings);
-        }
-
         // リロード成功時に最後の保存状態を更新
         const dataToSync = {
           appName: result.settings?.appName || settings.appName,
@@ -213,7 +224,12 @@ const App: React.FC = () => {
           tasks: result.tasks
         };
         lastSavedDataRef.current = JSON.stringify(dataToSync);
-        skipNextAutoSaveRef.current = true;
+        skipAutoSaveUntilRef.current = Date.now() + 1000; // 1秒間スキップ
+
+        setTasks(result.tasks);
+        if (result.settings) {
+          setAppSettings(result.settings);
+        }
 
         showToast('更新完了');
       }
@@ -231,16 +247,17 @@ const App: React.FC = () => {
     }
 
     if (settings.autoSave && handle && !isPermissionRequired) {
-      if (skipNextAutoSaveRef.current) {
-        skipNextAutoSaveRef.current = false;
+      // ロック中、または冷却期間中の場合はスキップ
+      if (isImportingRef.current || Date.now() < skipAutoSaveUntilRef.current) {
         return;
       }
+
       const timer = setTimeout(() => {
         handleFileSystemSave(true);
       }, 500); // 0.5秒待機
       return () => clearTimeout(timer);
     }
-  }, [tasks, settings, handle, isPermissionRequired, handleFileSystemSave]);
+  }, [tasks, settings, handle, isPermissionRequired]); // handleFileSystemSave を除外（ループ防止）
 
   // オートリロードの監視 (0.5秒毎)
   React.useEffect(() => {
@@ -256,7 +273,7 @@ const App: React.FC = () => {
           settings: settings,
           tasks: tasks.map(t => ({
             ...t,
-            workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime, t.endTime)
+            workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime || 'AM', t.endTime || 'PM')
           }))
         };
         const currentDataJson = JSON.stringify(dataToCurrent);
@@ -369,37 +386,72 @@ const App: React.FC = () => {
     createSnapshotBase(name, tasks);
   };
 
+  const closeConfirmWithReset = useCallback(() => {
+    isImportingRef.current = false;
+    closeConfirm();
+  }, [closeConfirm]);
+
   // Confirm Actions
   const executeConfirmAction = () => {
     const { type, taskId, snapshot } = confirmDialog;
-    if (type === 'all') {
-      setTasks([]);
-      setAppSettings(structuredClone(DEFAULT_SETTINGS));
-      disconnectFile();
-    }
-    else if (type === 'single' && taskId) setTasks(tasks.filter(t => t.id !== taskId));
-    else if (type === 'import' && pendingImportTasks) {
-      setTasks(pendingImportTasks);
-      if (pendingSettings) setAppSettings(pendingSettings);
 
-      // インポート確定時に最後の保存状態を更新（オートセーブ抑制のため）
-      const dataToSync = {
-        appName: pendingSettings?.appName || settings.appName,
-        settings: pendingSettings || settings,
-        tasks: pendingImportTasks
-      };
-      lastSavedDataRef.current = JSON.stringify(dataToSync);
-      skipNextAutoSaveRef.current = true;
+    try {
+      if (type === 'all') {
+        setTasks([]);
+        setAppSettings(structuredClone(DEFAULT_SETTINGS));
+        disconnectFile();
+      }
+      else if (type === 'single' && taskId) {
+        setTasks(tasks.filter(t => t.id !== taskId));
+      }
+      else if (type === 'import') {
+        const itasks = (confirmDialog.importTasks || pendingImportTasks) as Task[];
+        const isettings = (confirmDialog.importSettings as AppSettings) || pendingSettings || settings;
 
-      setPendingImportTasks(null);
-      setPendingSettings(null);
-    } else if (type === 'snapshot_restore' && snapshot) {
-      setTasks(structuredClone(snapshot.tasks));
-      setIsSnapshotDialogOpen(false);
-    } else if (type === 'snapshot_delete' && snapshot) {
-      handleDeleteSnapshot(snapshot.id);
+        if (!itasks || !Array.isArray(itasks)) {
+          throw new Error('インポートするデータが見当たらないか、形式が正しくありません。');
+        }
+
+        // インポートデータに稼働日を補完
+        const augmentedTasks = itasks.map(t => ({
+          ...t,
+          workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), isettings, t.startTime || 'AM', t.endTime || 'PM')
+        }));
+
+        // 1. 同期用データ作成
+        const dataToSync = {
+          appName: isettings.appName,
+          settings: isettings,
+          tasks: augmentedTasks
+        };
+        const syncJson = JSON.stringify(dataToSync);
+
+        // 2. 内部フラグ・同期状態の更新
+        lastSavedDataRef.current = syncJson;
+        skipAutoSaveUntilRef.current = Date.now() + 2000;
+        isImportingRef.current = false;
+
+        // 3. 状態の反映 (React state)
+        setTasks(augmentedTasks);
+        if (confirmDialog.importSettings || pendingSettings) {
+          setAppSettings(isettings);
+        }
+
+        // 4. 一時データのクリア
+        setPendingImportTasks(null);
+        setPendingSettings(null);
+      } else if (type === 'snapshot_restore' && snapshot) {
+        setTasks(structuredClone(snapshot.tasks));
+        setIsSnapshotDialogOpen(false);
+      } else if (type === 'snapshot_delete' && snapshot) {
+        handleDeleteSnapshot(snapshot.id);
+      }
+    } catch (err: any) {
+      console.error('Confirm Action Error:', err);
+      handleImportError(`処理中にエラーが発生しました: ${err.message}`);
+    } finally {
+      closeConfirmWithReset();
     }
-    closeConfirm();
   };
 
 
@@ -441,7 +493,7 @@ const App: React.FC = () => {
     switch (confirmDialog.type) {
       case 'error': return { title: 'インポートエラー', message: confirmDialog.errorMessage || 'エラー', confirmLabel: '閉じる', confirmVariant: 'danger' as const, showCancel: false };
       case 'import': {
-        const importAppName = pendingSettings?.appName;
+        const importAppName = confirmDialog.importSettings?.appName || pendingSettings?.appName;
         const msg = importAppName
           ? `「${importAppName}」のデータをインポートしますか？\n現在のデータは上書きされ、設定（祝日・イベント日など）も更新されます。`
           : 'タスクデータをインポートしますか？\n現在のデータは上書きされます。';
@@ -458,18 +510,18 @@ const App: React.FC = () => {
   // Calculate Total Workdays
   const totalWorkdays = useMemo(() => {
     return tasks.reduce((acc, task) => {
-      if (task.workdays !== undefined) {
+      if (task.workdays !== undefined && task.workdays !== null) {
         return acc + task.workdays;
       }
       return acc + calculateWorkdays(
         parseDate(task.startDate),
         parseDate(task.endDate),
         settings,
-        task.startTime,
-        task.endTime
+        task.startTime || 'AM',
+        task.endTime || 'PM'
       );
     }, 0);
-  }, [tasks, settings.customHolidays]);
+  }, [tasks, settings]);
 
   return (
     <div className="flex flex-col h-screen bg-gray-50 text-gray-800">
@@ -591,7 +643,7 @@ const App: React.FC = () => {
         confirmVariant={dialogContent.confirmVariant}
         showCancel={dialogContent.showCancel}
         onConfirm={executeConfirmAction}
-        onCancel={closeConfirm}
+        onCancel={closeConfirmWithReset}
       />
     </div>
   );

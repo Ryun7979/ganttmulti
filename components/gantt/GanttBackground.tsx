@@ -10,7 +10,7 @@ interface GanttBackgroundProps {
 }
 
 export const GanttBackground = React.memo(({ ticks, viewMode, settings, getTickWidth }: GanttBackgroundProps) => {
-    const checkHoliday = (date: Date) => isHoliday(date, settings.customHolidays);
+    const checkHoliday = (date: Date) => isHoliday(date, settings);
     const checkEvent = (date: Date) => isEvent(date, settings.customEvents);
 
     return (

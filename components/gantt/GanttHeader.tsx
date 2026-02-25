@@ -10,7 +10,7 @@ interface GanttHeaderProps {
 }
 
 export const GanttHeader = React.memo(({ ticks, viewMode, settings, getTickWidth }: GanttHeaderProps) => {
-    const checkHoliday = (date: Date) => isHoliday(date, settings.customHolidays);
+    const checkHoliday = (date: Date) => isHoliday(date, settings);
     const checkEvent = (date: Date) => isEvent(date, settings.customEvents);
 
     return (

@@ -138,15 +138,15 @@ export const useTaskViewModel = ({ tasks, setTasks, settings }: UseTaskViewModel
       const incompleteTasks = groupTasks.filter(t => t.progress < 100).length;
 
       const groupWorkdays = groupTasks.reduce((acc, task) => {
-        if (task.workdays !== undefined) {
+        if (task.workdays !== undefined && task.workdays !== null) {
           return acc + task.workdays;
         }
         return acc + calculateWorkdays(
           parseDate(task.startDate),
           parseDate(task.endDate),
           settings,
-          task.startTime,
-          task.endTime
+          task.startTime || 'AM',
+          task.endTime || 'PM'
         );
       }, 0);
 
