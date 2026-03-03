@@ -4,6 +4,7 @@ import { Modal } from './Modal';
 import { Settings } from 'lucide-react';
 import { tintColor, shadeColor, parseDate, isWeekend, DEFAULT_SETTINGS } from '../utils';
 import { GeneralSettingsTab, AssigneeSettingsTab, PaletteSettingsTab, CalendarSettingsTab, ManualTab, FileSettingsTab } from './SettingsDialogTabs';
+import { isFileSystemAccessSupported } from '../utils/fileUtils';
 
 interface SettingsDialogProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [holidayError, setHolidayError] = useState<string | null>(null);
   const [newEvent, setNewEvent] = useState('');
   const [eventError, setEventError] = useState<string | null>(null);
+  const isSupported = isFileSystemAccessSupported();
 
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           ))}
         </div>
         <div className="flex-1 overflow-y-auto p-6">
-          {activeTab === 'general' && <GeneralSettingsTab settings={localSettings} onChange={setLocalSettings} />}
+          {activeTab === 'general' && <GeneralSettingsTab settings={localSettings} isSupported={isSupported} onChange={setLocalSettings} />}
           {activeTab === 'assignee' && (
             <AssigneeSettingsTab
               settings={localSettings}
@@ -159,7 +161,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">キャンセル</button>
           <button onClick={() => { onSave(localSettings); onClose(); }} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors">設定を保存</button>
         </div>
-      </div>
-    </Modal>
+      </div >
+    </Modal >
   );
 };

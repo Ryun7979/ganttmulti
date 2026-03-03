@@ -8,8 +8,9 @@ import { RefreshCw, Trash2, Plus, AlertCircle, RotateCcw, BookOpen, CheckCircle2
 
 export const GeneralSettingsTab: React.FC<{
     settings: AppSettings;
+    isSupported: boolean;
     onChange: (settings: AppSettings) => void;
-}> = ({ settings, onChange }) => (
+}> = ({ settings, isSupported, onChange }) => (
     <div className="space-y-4">
         <div className="space-y-2">
             <label className="text-sm font-medium text-gray-700">日の最小単位</label>
@@ -87,7 +88,20 @@ export const GeneralSettingsTab: React.FC<{
 
 
         <div className="space-y-4 pt-4 border-t">
-            <div className="flex items-center justify-between">
+            {!isSupported && (
+                <div className="bg-orange-50 border border-orange-200 p-3 rounded-lg text-xs leading-relaxed">
+                    <p className="font-bold text-orange-800 mb-1 flex items-center gap-1">
+                        <AlertCircle size={14} /> お使いのブラウザについて
+                    </p>
+                    <p className="text-orange-900">
+                        現在のブラウザ（Firefoxなど）は直接のファイル上書き保存に対応していません。<br />
+                        <strong>「オートセーブ」「オートリロード」機能は無効化されています。</strong>
+                        これらを有効にするには、Google Chrome や Microsoft Edge をご利用ください。
+                    </p>
+                </div>
+            )}
+
+            <div className={`flex items-center justify-between ${!isSupported ? 'opacity-50' : ''}`}>
                 <div>
                     <label className="text-sm font-medium text-gray-700">オートセーブ</label>
                     <p className="text-xs text-gray-500">変更時に自動的にインポート元のファイルを上書き保存します。</p>
@@ -96,14 +110,15 @@ export const GeneralSettingsTab: React.FC<{
                     <input
                         type="checkbox"
                         className="sr-only peer"
-                        checked={settings.autoSave ?? true}
+                        checked={isSupported ? (settings.autoSave ?? true) : false}
+                        disabled={!isSupported}
                         onChange={(e) => onChange({ ...settings, autoSave: e.target.checked })}
                     />
                     <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                 </label>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className={`flex items-center justify-between ${!isSupported ? 'opacity-50' : ''}`}>
                 <div>
                     <label className="text-sm font-medium text-gray-700">オートリロード</label>
                     <p className="text-xs text-gray-500">インポート元のファイルが外部で更新された際に、自動的に読み込みます。</p>
@@ -112,7 +127,8 @@ export const GeneralSettingsTab: React.FC<{
                     <input
                         type="checkbox"
                         className="sr-only peer"
-                        checked={settings.autoReload ?? true}
+                        checked={isSupported ? (settings.autoReload ?? true) : false}
+                        disabled={!isSupported}
                         onChange={(e) => onChange({ ...settings, autoReload: e.target.checked })}
                     />
                     <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>

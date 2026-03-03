@@ -9,6 +9,7 @@ import { Toolbar } from './components/Toolbar';
 import { Task, ViewMode, Snapshot, AppSettings } from './types';
 import { getTimelineRange, generateId, formatDate, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, validateGanttData, getPaletteColor } from './utils';
 import { addDays } from './dateUtils'; // Add this
+import { isFileSystemAccessSupported } from './utils/fileUtils';
 
 import { useGanttExport } from './hooks/useGanttExport';
 import { useAppPersistence } from './hooks/useAppPersistence';
@@ -20,7 +21,7 @@ import { useAssigneeColors } from './hooks/useAssigneeColors';
 import { useSnapshots } from './hooks/useSnapshots';
 import { useConfirmDialog } from './hooks/useConfirmDialog';
 import { SidebarRow } from './components/gantt/SidebarRow';
-import { Plus, Download, CheckCircle2 } from 'lucide-react';
+import { Plus, Download, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 
 const INITIAL_TASKS: Task[] = [
@@ -31,6 +32,29 @@ const INITIAL_TASKS: Task[] = [
 
 
 const App: React.FC = () => {
+  if (!isFileSystemAccessSupported()) {
+    return (
+      <div className="flex flex-col h-screen bg-gray-50 items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-xl shadow-lg border border-red-200 max-w-lg text-center">
+          <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">ブラウザが対応していません</h1>
+          <p className="text-gray-600 mb-6 leading-relaxed">
+            GanttMalti は、ローカルファイルへの直接上書き保存を行うために<br />
+            <strong>File System Access API</strong> を使用しています。<br /><br />
+            現在お使いのブラウザ（FirefoxやSafariなど）はこの機能に完全に対応していないため、アプリケーションをご利用いただけません。
+          </p>
+          <div className="bg-gray-100 p-4 rounded-lg text-sm text-gray-700">
+            <strong>推奨ブラウザ:</strong>
+            <ul className="list-disc list-inside mt-2 text-left w-max mx-auto text-gray-800">
+              <li>Google Chrome (デスクトップ最新版)</li>
+              <li>Microsoft Edge (デスクトップ最新版)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // --- 1. Core Logic (Persistence & State) ---
   const {
     tasks, setTasks, undo, redo, canUndo, canRedo, settings, setAppSettings
@@ -494,9 +518,15 @@ const App: React.FC = () => {
       case 'error': return { title: 'インポートエラー', message: confirmDialog.errorMessage || 'エラー', confirmLabel: '閉じる', confirmVariant: 'danger' as const, showCancel: false };
       case 'import': {
         const importAppName = confirmDialog.importSettings?.appName || pendingSettings?.appName;
-        const msg = importAppName
+        let msg = importAppName
           ? `「${importAppName}」のデータをインポートしますか？\n現在のデータは上書きされ、設定（祝日・イベント日など）も更新されます。`
           : 'タスクデータをインポートしますか？\n現在のデータは上書きされます。';
+
+        // Add warning for unsupported browsers (Firefox)
+        if (!isFileSystemAccessSupported()) {
+          msg += '\n\n【ご注意】\nお使いのブラウザは直接のファイル上書き保存に対応していません。保存ボタンを押した際は「ダウンロード」され、オートセーブ/オートリロード機能は無効になります。';
+        }
+
         return { title: 'タスクのインポート', message: msg, confirmLabel: 'インポート', confirmVariant: 'primary' as const, showCancel: true };
       }
       case 'snapshot_restore': return { title: 'データの復元', message: `「${confirmDialog.snapshot?.name}」を復元しますか？`, confirmLabel: '復元', confirmVariant: 'primary' as const, showCancel: true };

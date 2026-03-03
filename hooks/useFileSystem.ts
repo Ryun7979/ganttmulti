@@ -2,16 +2,19 @@ import { useState, useCallback, useEffect } from 'react';
 import { saveFileHandle, getLastFileHandle, clearFileHandle } from '../utils/db';
 import { validateImportData } from '../utils';
 import { AppSettings } from '../types';
+import { isFileSystemAccessSupported } from '../utils/fileUtils';
 
 export const useFileSystem = () => {
     const [handle, setHandle] = useState<FileSystemFileHandle | null>(null);
     const [fileName, setFileName] = useState<string | null>(null);
     const [isPermissionRequired, setIsPermissionRequired] = useState(false);
     const [lastModified, setLastModified] = useState<number | null>(null);
+    const [isSupported] = useState(isFileSystemAccessSupported());
 
     // 初期化時に保存されたハンドルを読み込む
     useEffect(() => {
         const loadHandle = async () => {
+            if (!isSupported) return;
             try {
                 const savedHandle = await getLastFileHandle();
                 if (savedHandle) {
@@ -32,11 +35,11 @@ export const useFileSystem = () => {
             }
         };
         loadHandle();
-    }, []);
+    }, [isSupported]);
 
     // 権限の要求
     const requestPermission = useCallback(async () => {
-        if (!handle) return false;
+        if (!handle || !isSupported) return false;
         try {
             const permission = await (handle as any).requestPermission({ mode: 'readwrite' });
             if (permission === 'granted') {
@@ -49,10 +52,17 @@ export const useFileSystem = () => {
             console.error('Permission request failed:', error);
         }
         return false;
-    }, [handle]);
+    }, [handle, isSupported]);
 
     // ファイル選択
     const pickFile = useCallback(async (currentSettings: AppSettings) => {
+        if (!isSupported) {
+            // Fallback for unsupported browsers (Firefox) -> App.tsx handles the actual <input type="file"> click now.
+            // But if this is called directly, we can't easily synchronously return a file without user interaction on an input.
+            // App.tsx uses `useGanttExport.ts` for the actual `<input>` triggering. We just throw an error here to redirect flow.
+            throw new Error('UNSUPPORTED_BROWSER_USE_INPUT');
+        }
+
         try {
             const [newHandle] = await (window as any).showOpenFilePicker({
                 types: [{
@@ -77,10 +87,24 @@ export const useFileSystem = () => {
             }
         }
         return null;
-    }, []);
+    }, [isSupported]);
 
     // 上書き保存
     const saveFile = useCallback(async (data: any) => {
+        if (!isSupported) {
+            // Fallback: Download file
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName || 'gantt_data.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            return true;
+        }
+
         if (!handle) return false;
         try {
             // コンフリクトチェック
@@ -101,7 +125,7 @@ export const useFileSystem = () => {
             console.error('File save failed:', error);
             throw error;
         }
-    }, [handle, lastModified]);
+    }, [handle, lastModified, isSupported, fileName]);
 
     // リロード
     const reloadFile = useCallback(async (currentSettings: AppSettings) => {
