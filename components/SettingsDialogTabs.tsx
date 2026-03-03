@@ -13,6 +13,18 @@ export const GeneralSettingsTab: React.FC<{
 }> = ({ settings, isSupported, onChange }) => (
     <div className="space-y-4">
         <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">プロジェクト名</label>
+            <input
+                type="text"
+                value={settings.appName || ''}
+                onChange={(e) => onChange({ ...settings, appName: e.target.value })}
+                placeholder="例: GanttMalti"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+            />
+            <p className="text-xs text-gray-500">画面左上に表示されるタイトルです。</p>
+        </div>
+
+        <div className="space-y-2 pt-4 border-t">
             <label className="text-sm font-medium text-gray-700">日の最小単位</label>
             <select
                 value={settings.minDayUnit || 1}
@@ -620,18 +632,6 @@ export const FileSettingsTab: React.FC<{
     onDeleteAll: () => void;
 }> = ({ settings, onChange, onExportJSON, onImportClick, onDeleteAll }) => (
     <div className="space-y-6">
-        <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-700">プロジェクト名</label>
-            <input
-                type="text"
-                value={settings.appName || ''}
-                onChange={(e) => onChange({ ...settings, appName: e.target.value })}
-                placeholder="例: GanttMalti"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-            />
-            <p className="text-xs text-gray-500">画面左上に表示されるタイトルです。</p>
-        </div>
-
         <div className="bg-white border rounded-lg p-4 space-y-4 shadow-sm">
             <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
                 <Download size={18} className="text-blue-500" />
