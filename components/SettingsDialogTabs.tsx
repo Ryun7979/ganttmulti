@@ -653,7 +653,7 @@ export const FileSettingsTab: React.FC<{
             </h3>
             <p className="text-xs text-red-700">
                 全てのタスクデータを削除し、アプリケーション設定（プロジェクト名、カラーパレット、休日・イベント設定など）を全て初期状態に戻します。
-                <br /><strong>※この操作は取り消せません。</strong>
+                <br /><strong>※タスクは直後に元に戻す（Ctrl+Z）で戻せますが、設定とファイルの接続は元に戻せません。</strong>
             </p>
             <Button variant="danger" onClick={onDeleteAll} icon={<Trash2 size={16} />}>全てのデータを削除（初期化）</Button>
         </div>

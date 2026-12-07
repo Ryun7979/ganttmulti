@@ -34,3 +34,8 @@
 ### T6. 使われていない P2P 共同編集の試作を整理する 【完了 2026-12-07】
 - どこからも import されていない `hooks/useCollaboration.ts` `components/CollaborationDialog.tsx` を削除し、それ専用だった `peerjs` を `npm uninstall`。`CLAUDE.md` の記述を更新。
 - 確認: 起動中の vite を止めてから実施。lock と `node_modules` の 126 パッケージの版が一致、`peerjs` は両方から消えた。`npm run check` 成功（tsc・30 テスト・ビルド）。
+
+### T4. 全削除が Undo で戻せてしまう 【完了 2026-12-07】
+- 方針 (a) を採用し、文言を実際の挙動に合わせた。Undo で戻せるのは誤操作を救える安全側の挙動なので残す。
+- 変更: `App.tsx` の全削除確認メッセージと `components/SettingsDialogTabs.tsx` の注意書きを「タスクは直後に元に戻す（Ctrl+Z）で戻せますが、設定とファイルの接続は元に戻せません。」に。
+- 確認: `npm run check` 成功（30 tests）。Browser pane で確認ダイアログの新文言を表示し、全削除 → Ctrl+Z でタスクが戻ることを確認。設定画面の文言は配信ソースで確認（画面表示は未確認）。
