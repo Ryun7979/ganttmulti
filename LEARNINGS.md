@@ -13,6 +13,8 @@
 - **PDF 出力はダウンロードさせずに Blob で確かめられる。** スタブ描画のあと `URL.createObjectURL` を包んで Blob を捕まえ、PDF ボタンを click する。`blob.text()` で `%PDF`・`/Type /Page` の数・`/Subtype /Image` の数を数える。jsPDF 4 の `save` は `HTMLAnchorElement.prototype.click` を通らないので、ファイル名はこの方法では取れない。
 - **PDF 出力中の表示とタイミングは MutationObserver で時系列に記録して確かめる。** html2canvas は描画のたびに `IFRAME` を body に足すので、その追加時点でダイアログが DOM にあるかを記録し、`n.contentDocument` でクローン側に写り込んでいないかも確かめられる。失敗の経路は `HTMLCanvasElement.prototype.toDataURL` を throw させて再現する（T8）。
 
+- **ドラッグの「最後の位置が落ちる」不具合は、mousemove と mouseup を待ちなしで続けて送ると再現できる。** 2026-12-07 の見直しで `dragStateRef` を effect で同期しているせいの取りこぼし（T14）を検出した。待ちを入れた確認だけでは見逃す。
+
 ## Mistakes to Avoid 失敗と再発防止
 <!-- 実際に踏んだ失敗と、次回の回避手順。重大なものは【重大】を先頭に付ける -->
 - **Browser pane が非表示だと rAF が間引かれ、時間の計測値が当てにならない。** T8 で rAF 2 回の待ちに 3.4 秒かかった。`tabs_context` で pane が隠れていないかを先に確かめる。rAF でペイントを待つコードには、非表示タブ向けに setTimeout の保険を付ける。
