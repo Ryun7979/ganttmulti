@@ -14,6 +14,7 @@
 <!-- 実際に踏んだ失敗と、次回の回避手順。重大なものは【重大】を先頭に付ける -->
 - **`npm install` は package.json に無いパッケージを node_modules から消す。** 2026-12-07、vitest 追加時に `peerjs`（lock にだけあった）と React 型定義（どこにも宣言なし）が消え、それまで通っていた `tsc` が失敗した。依存を足した後は必ず `npm run check` を回す。
 - **確認ダイアログの処理で、エラー表示後に `finally` で close すると、エラーダイアログが即座に閉じる。** `useConfirmDialog` は 1 つの状態を共有するので、エラー時は close しない。
+- **【重大】開発サーバー起動中に npm で依存を変えると、lock だけ更新され `node_modules` は古いまま残り、`npm run check` が古い依存で通ってしまう。** 2026-12-07 T5-a、別所で起動したままの vite（esbuild.exe）がファイルを掴んでいた。続く `npm ci` は EPERM で失敗し `node_modules` が半壊した。依存を触る前に `Get-CimInstance Win32_Process` で `ganttmulti` を含むプロセスを確かめて止め、変更後は lock と `node_modules/*/package.json` の版を照合してから check する。
 
 ## Domain Knowledge 業務・仕事の事実
 <!-- 調べて確定した仕様・振る舞い・制約。次回は調べ直さず前提にできるもの -->
@@ -23,7 +24,7 @@
 
 ## Open Questions 要調整
 <!-- 未解決・保留・意図的にやらなかったこと。解決したら【解決済み】を付けて結論を残す -->
-- **依存の脆弱性 15 件（critical 3）。** jspdf と vitest はメジャー更新が必要なため `--force` で直していない。対応方針は `docs/tasks.md` で相談。
+- **依存の脆弱性は T5-a 後 5 件（critical 3）。** 残りは jspdf 4 と vitest 5 のメジャー更新が必要なものだけ。対応方針は `docs/tasks.md` の T5-b で相談。
 - **`parseDate` の UTC ずれ修正は JST 環境では再現・検証できていない。** Windows の node は `TZ` 環境変数を無視した。
 
 ## Consolidated Principles 統合した原則
