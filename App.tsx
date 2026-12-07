@@ -7,7 +7,7 @@ import { SnapshotDialog } from './components/SnapshotDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Toolbar } from './components/Toolbar';
 import { Task, ViewMode, Snapshot, AppSettings } from './types';
-import { getTimelineRange, generateId, formatDate, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, validateGanttData, getPaletteColor } from './utils';
+import { getTimelineRange, generateId, formatDate, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, validateGanttData, getPaletteColor, buildSaveData, decideAutoReload, conflictBackupName } from './utils';
 import { addDays } from './dateUtils'; // Add this
 import { isFileSystemAccessSupported } from './utils/fileUtils';
 
@@ -69,6 +69,8 @@ const GanttApp: React.FC = () => {
   const isInitialLoadRef = useRef(true); // 初回の実行をスキップするためのフラグ
   const skipAutoSaveUntilRef = useRef<number>(0); // 指定時刻までオートセーブをスキップ
   const isImportingRef = useRef(false); // インポート処理中（ダイアログ待機含む）フラグ
+  const isReloadingRef = useRef(false); // オートリロード実行中フラグ
+  const lastEditAtRef = useRef<number>(0); // 最後に利用者が編集した時刻（オートリロードの保留判定用）
 
   // Apply Font Size
   React.useEffect(() => {
@@ -111,6 +113,7 @@ const GanttApp: React.FC = () => {
   } = useGanttExport({ settings, tasks, setTasks, sidebarWidth });
 
   const { confirmDialog, openConfirm, closeConfirm } = useConfirmDialog();
+  const { snapshots, handleCreateSnapshot: createSnapshotBase, handleDeleteSnapshot } = useSnapshots();
   const [toast, setToast] = useState<{ message: string; visible: boolean }>({ message: '', visible: false });
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -138,12 +141,7 @@ const GanttApp: React.FC = () => {
   // 初期読み込み時のデータ同期（オートセーブ抑制のため）
   React.useEffect(() => {
     if (tasks.length > 0) {
-      const initialData = {
-        appName: settings.appName,
-        settings: settings,
-        tasks: tasks
-      };
-      lastSavedDataRef.current = JSON.stringify(initialData);
+      lastSavedDataRef.current = JSON.stringify(buildSaveData(tasks, settings));
     }
   }, []); // 初回マウント時のみ実行
 
@@ -176,14 +174,7 @@ const GanttApp: React.FC = () => {
     // 引数がイベントオブジェクトの場合は手動保存（isAuto = false）として扱う
     const isAuto = isAutoArg === true;
 
-    const dataToSave = {
-      appName: settings.appName,
-      settings: settings,
-      tasks: tasks.map(t => ({
-        ...t,
-        workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime, t.endTime)
-      }))
-    };
+    const dataToSave = buildSaveData(tasks, settings);
 
     const dataJson = JSON.stringify(dataToSave);
     if (isAuto && dataJson === lastSavedDataRef.current) {
@@ -212,7 +203,10 @@ const GanttApp: React.FC = () => {
         showToast('保存完了');
       }
     } catch (error: any) {
-      if (error.message === 'FILE_CONFLICT') {
+      if (error.message === 'FILE_CONFLICT' && isAuto && settings.autoReload) {
+        // オートリロードが外部の内容を読み込み、手元の編集はスナップショットへ退避する
+        console.warn('Auto-save skipped: file was updated externally.');
+      } else if (error.message === 'FILE_CONFLICT') {
         handleImportError('他のユーザーによってファイルが更新されています。コンフリクトを避けるため、一度「リロード」してから再度保存してください。');
       } else {
         if (!isAuto) {
@@ -246,12 +240,7 @@ const GanttApp: React.FC = () => {
       const result = await reloadFile(settings);
       if (result) {
         // リロード成功時に最後の保存状態を更新
-        const dataToSync = {
-          appName: result.settings?.appName || settings.appName,
-          settings: result.settings || settings,
-          tasks: result.tasks
-        };
-        lastSavedDataRef.current = JSON.stringify(dataToSync);
+        lastSavedDataRef.current = JSON.stringify(buildSaveData(result.tasks, result.settings || settings));
         skipAutoSaveUntilRef.current = Date.now() + 1000; // 1秒間スキップ
 
         setTasks(result.tasks);
@@ -274,6 +263,11 @@ const GanttApp: React.FC = () => {
       return;
     }
 
+    // リロード・インポート直後の反映は利用者の編集ではない
+    if (!isImportingRef.current && Date.now() >= skipAutoSaveUntilRef.current) {
+      lastEditAtRef.current = Date.now();
+    }
+
     if (settings.autoSave && handle && !isPermissionRequired) {
       // ロック中、または冷却期間中の場合はスキップ
       if (isImportingRef.current || Date.now() < skipAutoSaveUntilRef.current) {
@@ -291,36 +285,38 @@ const GanttApp: React.FC = () => {
   React.useEffect(() => {
     const timer = setInterval(async () => {
       // 保存中、または権限不足、またはオートリロードOFFの場合はスキップ
-      if (isSavingRef.current || isPermissionRequired || !handle || !settings.autoReload) return;
+      if (isSavingRef.current || isReloadingRef.current || isPermissionRequired || !handle || !settings.autoReload) return;
 
       const isUpdated = await checkFileUpdate();
       if (isUpdated) {
-        // 現在のデータが最後に保存されたデータと異なるかチェック（未保存変更の判定）
-        const dataToCurrent = {
-          appName: settings.appName,
-          settings: settings,
-          tasks: tasks.map(t => ({
-            ...t,
-            workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime || 'AM', t.endTime || 'PM')
-          }))
-        };
-        const currentDataJson = JSON.stringify(dataToCurrent);
+        const currentDataJson = JSON.stringify(buildSaveData(tasks, settings));
         const hasUnsavedChanges = lastSavedDataRef.current !== '' && currentDataJson !== lastSavedDataRef.current;
+        const action = decideAutoReload(hasUnsavedChanges, Date.now(), lastEditAtRef.current);
+        if (action === 'wait') return; // 編集直後はオートセーブに任せて待つ
 
-        await handleFileSystemReload();
+        isReloadingRef.current = true; // 読み込み中に次の周期が重ねて退避・読み込みしないようにする
+        try {
+          const backupName = conflictBackupName(new Date());
+          if (action === 'backupAndReload') {
+            createSnapshotBase(backupName, tasks);
+          }
 
-        if (hasUnsavedChanges) {
-          showToast('外部での更新により、編集中の内容が上書きされました。');
+          await handleFileSystemReload();
+
+          if (action === 'backupAndReload') {
+            showToast(`外部の更新を読み込みました。編集中の内容はスナップショット「${backupName}」に退避しました。`);
+          }
+        } finally {
+          isReloadingRef.current = false;
         }
       }
     }, 500);
 
     return () => clearInterval(timer);
-  }, [handle, isPermissionRequired, settings.autoReload, checkFileUpdate, tasks, settings, handleFileSystemReload]);
+  }, [handle, isPermissionRequired, settings.autoReload, checkFileUpdate, tasks, settings, handleFileSystemReload, createSnapshotBase, showToast]);
 
 
   // --- 6. Dialog & Snapshot Logic ---
-  const { snapshots, handleCreateSnapshot: createSnapshotBase, handleDeleteSnapshot } = useSnapshots();
   // We use confirmDialog/openConfirm defined above to avoid block-scope errors
 
 

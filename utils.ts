@@ -536,3 +536,43 @@ export const validateImportData = (content: string, currentSettings: AppSettings
 
 
 // Legacy support removed
+
+// --- 共有ファイルとの同期 ---
+
+/** 共有ファイルへ書く内容（exportedAt を除く）。保存・未保存判定・リロード後の同期で同じ形を使う */
+export const buildSaveData = (tasks: Task[], settings: AppSettings) => ({
+  appName: settings.appName,
+  settings,
+  tasks: tasks.map(t => ({
+    ...t,
+    workdays: t.workdays ?? calculateWorkdays(parseDate(t.startDate), parseDate(t.endDate), settings, t.startTime, t.endTime)
+  }))
+});
+
+/** 最後の編集からこの時間はオートリロードを保留する（ミリ秒） */
+export const AUTO_RELOAD_HOLD_MS = 3000;
+
+export type AutoReloadAction = 'reload' | 'wait' | 'backupAndReload';
+
+/**
+ * 外部更新を検知したときの動作を決める。
+ * 未保存の編集が無ければすぐ読み込む。あれば最後の編集から holdMs 待ち（その間のオートセーブに任せる）、
+ * それでも残っていれば、編集を退避してから外部の内容を読み込む。
+ */
+export const decideAutoReload = (
+  hasUnsavedChanges: boolean,
+  now: number,
+  lastEditAt: number,
+  holdMs: number = AUTO_RELOAD_HOLD_MS
+): AutoReloadAction => {
+  if (!hasUnsavedChanges) return 'reload';
+  if (now - lastEditAt < holdMs) return 'wait';
+  return 'backupAndReload';
+};
+
+/** 競合で退避するスナップショットの名前 */
+export const conflictBackupName = (date: Date): string => {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `競合退避 ${formatDate(date)} ${hh}:${mm}`;
+};
