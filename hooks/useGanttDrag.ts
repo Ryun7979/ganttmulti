@@ -190,7 +190,10 @@ export const useGanttDrag = ({
                     if (currentDragState.currentStart && currentDragState.currentEnd) {
                         const s = formatDate(currentDragState.currentStart);
                         const e = formatDate(currentDragState.currentEnd);
-                        if (s !== draggedTask.startDate || e !== draggedTask.endDate || currentDragState.currentStartTime !== draggedTask.startTime || currentDragState.currentEndTime !== draggedTask.endTime) {
+                        // 時刻は未設定(undefined)を既定値 AM/PM とみなして比較（クリックだけで無変更の更新が履歴に積まれるのを防ぐ）
+                        const startTimeChanged = (currentDragState.currentStartTime || 'AM') !== (draggedTask.startTime || 'AM');
+                        const endTimeChanged = (currentDragState.currentEndTime || 'PM') !== (draggedTask.endTime || 'PM');
+                        if (s !== draggedTask.startDate || e !== draggedTask.endDate || startTimeChanged || endTimeChanged) {
                             taskUpdates.startDate = s; taskUpdates.endDate = e;
                             taskUpdates.startTime = currentDragState.currentStartTime; taskUpdates.endTime = currentDragState.currentEndTime;
                             if (currentDragState.mode === 'resize-left' || currentDragState.mode === 'resize-right') {

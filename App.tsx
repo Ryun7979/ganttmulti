@@ -31,6 +31,7 @@ const INITIAL_TASKS: Task[] = [
 ];
 
 
+// 非対応ブラウザ判定はフック呼び出し前に分岐させる（Rules of Hooks 違反を避けるためコンポーネントを分離）
 const App: React.FC = () => {
   if (!isFileSystemAccessSupported()) {
     return (
@@ -54,7 +55,10 @@ const App: React.FC = () => {
       </div>
     );
   }
+  return <GanttApp />;
+};
 
+const GanttApp: React.FC = () => {
   // --- 1. Core Logic (Persistence & State) ---
   const {
     tasks, setTasks, undo, redo, canUndo, canRedo, settings, setAppSettings
@@ -418,6 +422,7 @@ const App: React.FC = () => {
   // Confirm Actions
   const executeConfirmAction = () => {
     const { type, taskId, snapshot } = confirmDialog;
+    let failed = false;
 
     try {
       if (type === 'all') {
@@ -472,9 +477,12 @@ const App: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Confirm Action Error:', err);
+      failed = true;
+      isImportingRef.current = false;
+      // エラーダイアログで置き換える（ここで close すると直後に閉じてしまうため）
       handleImportError(`処理中にエラーが発生しました: ${err.message}`);
     } finally {
-      closeConfirmWithReset();
+      if (!failed) closeConfirmWithReset();
     }
   };
 

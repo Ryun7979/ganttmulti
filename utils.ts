@@ -150,12 +150,12 @@ export const getTimelineRange = (tasks: Task[], viewMode: ViewMode) => {
     start = addDays(today, -5);
     end = addDays(today, 15);
   } else {
-    let minDate = new Date(tasks[0].startDate);
-    let maxDate = new Date(tasks[0].endDate);
+    let minDate = parseDate(tasks[0].startDate);
+    let maxDate = parseDate(tasks[0].endDate);
 
     tasks.forEach((t) => {
-      const s = new Date(t.startDate);
-      const e = new Date(t.endDate);
+      const s = parseDate(t.startDate);
+      const e = parseDate(t.endDate);
       if (s < minDate) minDate = s;
       if (e > maxDate) maxDate = e;
     });

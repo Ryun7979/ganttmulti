@@ -1,4 +1,4 @@
-import { formatDate } from './dateUtils';
+import { formatDate, parseDate } from './dateUtils';
 
 const HOLIDAY_CACHE = new Map<number, Set<string>>();
 
@@ -50,7 +50,7 @@ export const getHolidaysForYear = (year: number): Set<string> => {
     const substituteHolidays = new Set<string>();
 
     sortedBaseHolidays.forEach(dateStr => {
-        const d = new Date(dateStr);
+        const d = parseDate(dateStr);
         if (d.getDay() === 0) { // 日曜日が祝日の場合、振替休日を適用
             let nextDay = new Date(d);
             nextDay.setDate(nextDay.getDate() + 1);

@@ -1,4 +1,7 @@
 export const parseDate = (dateStr: string): Date => {
+    // "YYYY-MM-DD" を new Date() に渡すと UTC として解釈され、UTC より西のタイムゾーンでは前日にずれるため明示的にローカル日付として組み立てる
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     const d = new Date(dateStr);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 };

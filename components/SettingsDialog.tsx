@@ -39,7 +39,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     if (isOpen) {
       setLocalSettings(structuredClone(settings));
     }
-  }, [isOpen, settings]);
+    // 開いた時点の設定のみ取り込む（開いている間に settings が更新されても編集中の内容を破棄しない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   const handlePaletteChange = (index: number, value: string) => {
     const newPalette = [...localSettings.assigneePalette];

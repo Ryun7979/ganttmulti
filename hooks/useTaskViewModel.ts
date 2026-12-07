@@ -246,7 +246,8 @@ export const useTaskViewModel = ({ tasks, setTasks, settings }: UseTaskViewModel
   };
 
   const handleDragEnd = () => {
-    if (draggingTasks) setTasks(draggingTasks);
+    // 並び順が変わった場合のみ反映（無変更で Undo 履歴・オートセーブが走るのを防ぐ）
+    if (draggingTasks && draggingTasks.some((t, i) => t.id !== tasks[i]?.id)) setTasks(draggingTasks);
     setDraggingTasks(null);
     setDraggingTaskIds(null);
     setDraggedTaskIndex(null);

@@ -72,7 +72,9 @@ export const TaskForm: React.FC<TaskFormProps> = ({ initialData, onSave, onClose
       setType('task');
       setNote('');
     }
-  }, [initialData, settings]);
+    // settings は依存に含めない: オートリロード等で settings が差し替わるたびに入力中の内容がリセットされるため
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialData]);
 
   // Handlers for bi-directional binding
   const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
