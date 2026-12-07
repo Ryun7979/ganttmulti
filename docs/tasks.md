@@ -11,8 +11,21 @@
 
 | 順 | タスク | 難易度 | 要否 | 一言 |
 |---|---|---|---|---|
+| 1 | T8 PDF 出力中の処理中ダイアログ | 易〜中 | 修正推奨 | 実装済み。見た目の実機確認待ち |
 
-残りなし。
+残りは T8 の実機確認のみ。
+
+---
+
+## 修正推奨
+
+### T8. PDF 出力中に処理中ダイアログを出す 【要実機確認・易〜中】
+- 現象: PDF 出力（ツールバー「PDF」→ `hooks/useGanttExport.ts` の `handleExportPDF`）は scale 2 → 1.5 → 1 の再試行もあり時間がかかるが、その間に何も表示されない。
+- 完了条件: 開始から終了（成功・失敗とも）まで処理中ダイアログを表示し、終了後に必ず閉じる。html2canvas の描画前にダイアログが画面に反映される（ペイントを待つ）。ダイアログが PDF に写り込まない。`npm run check` が通る。
+- 注意: `useConfirmDialog` は状態を 1 つ共有しているので、処理中表示には使わない（LEARNINGS 参照）。
+- 実施（2026-12-07）: 表示専用の `components/ProgressDialog.tsx` を新設（閉じるボタンなし、`role="status"`、`data-html2canvas-ignore`）。`useGanttExport` に `isExportingPDF` を追加し、開始で true、`finally` で false。描画前に rAF 2 回でペイントを待つ（非表示タブでは rAF が止まるので 100ms のタイマーでも進む）。`App.tsx` に 1 行で配置。
+- 確認: `npm run check` 成功（テスト 30 件）。Browser pane でスタブ描画し、成功時は 7ms でダイアログ表示 → 74ms で html2canvas 開始（表示中）→ クローン文書にダイアログ無し → PDF Blob 生成 → 閉じる、を確認。`toDataURL` を強制的に失敗させると、3 回の再試行の間ずっと表示 → alert → 閉じる、を確認。
+- 残り: Chrome / Edge でダイアログの見た目（スピナーが回るか、文言）を人が確認する。html2canvas の処理中はメインスレッドが塞がるので、スピナーが止まって見える可能性がある。
 
 ---
 

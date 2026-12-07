@@ -11,9 +11,11 @@
 - **Undo 履歴の汚染は「無変更操作 → Ctrl+Z → 件数を数える」で検出できる。** 複製でタスクを増やし、バーのクリック等をしてから Ctrl+Z。直前の複製が戻れば無変更操作は履歴に積まれていない。
 
 - **PDF 出力はダウンロードさせずに Blob で確かめられる。** スタブ描画のあと `URL.createObjectURL` を包んで Blob を捕まえ、PDF ボタンを click する。`blob.text()` で `%PDF`・`/Type /Page` の数・`/Subtype /Image` の数を数える。jsPDF 4 の `save` は `HTMLAnchorElement.prototype.click` を通らないので、ファイル名はこの方法では取れない。
+- **PDF 出力中の表示とタイミングは MutationObserver で時系列に記録して確かめる。** html2canvas は描画のたびに `IFRAME` を body に足すので、その追加時点でダイアログが DOM にあるかを記録し、`n.contentDocument` でクローン側に写り込んでいないかも確かめられる。失敗の経路は `HTMLCanvasElement.prototype.toDataURL` を throw させて再現する（T8）。
 
 ## Mistakes to Avoid 失敗と再発防止
 <!-- 実際に踏んだ失敗と、次回の回避手順。重大なものは【重大】を先頭に付ける -->
+- **Browser pane が非表示だと rAF が間引かれ、時間の計測値が当てにならない。** T8 で rAF 2 回の待ちに 3.4 秒かかった。`tabs_context` で pane が隠れていないかを先に確かめる。rAF でペイントを待つコードには、非表示タブ向けに setTimeout の保険を付ける。
 - **`npm install` は package.json に無いパッケージを node_modules から消す。** 2026-12-07、vitest 追加時に `peerjs`（lock にだけあった）と React 型定義（どこにも宣言なし）が消え、それまで通っていた `tsc` が失敗した。依存を足した後は必ず `npm run check` を回す。
 - **確認ダイアログの処理で、エラー表示後に `finally` で close すると、エラーダイアログが即座に閉じる。** `useConfirmDialog` は 1 つの状態を共有するので、エラー時は close しない。
 - **【重大】開発サーバー起動中に npm で依存を変えると、lock だけ更新され `node_modules` は古いまま残り、`npm run check` が古い依存で通ってしまう。** 2026-12-07 T5-a、別所で起動したままの vite（esbuild.exe）がファイルを掴んでいた。続く `npm ci` は EPERM で失敗し `node_modules` が半壊した。依存を触る前に `Get-CimInstance Win32_Process` で `ganttmulti` を含むプロセスを確かめて止め、変更後は lock と `node_modules/*/package.json` の版を照合してから check する。T5-b では別所の vite を Claude が止めようとして権限判定で拒否された。見つけたらユーザーに止めてもらう。
