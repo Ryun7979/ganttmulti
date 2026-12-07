@@ -20,6 +20,7 @@ export const useGanttExport = ({ settings, tasks, setTasks, sidebarWidth }: UseG
   const ganttChartRef = useRef<HTMLDivElement>(null);
   const [pendingImportTasks, setPendingImportTasks] = useState<Task[] | null>(null);
   const [pendingSettings, setPendingSettings] = useState<AppSettings | null>(null);
+  const [isExportingPDF, setIsExportingPDF] = useState(false);
 
   const handleExportJSON = () => {
     // Export as an object containing metadata, settings, and tasks
@@ -46,7 +47,15 @@ export const useGanttExport = ({ settings, tasks, setTasks, sidebarWidth }: UseG
   const handleExportPDF = async () => {
     if (!exportContainerRef.current || !taskListRef.current || !ganttChartRef.current) return;
 
+    setIsExportingPDF(true);
     try {
+      // 処理中ダイアログを画面に反映させてから重い描画を始める（rAF 2 回でペイントを待つ）。
+      // 非表示タブでは rAF が止まるため、100ms のタイマーでも先へ進む。
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        setTimeout(resolve, 100);
+      });
+
       const taskListEl = taskListRef.current;
       const ganttChartEl = ganttChartRef.current;
 
@@ -200,6 +209,8 @@ export const useGanttExport = ({ settings, tasks, setTasks, sidebarWidth }: UseG
       console.error('Export PDF Error:', err);
       // Show more detailed error message to the user
       alert(`PDFの生成に失敗しました。\nエラー詳細: ${err.message || err}`);
+    } finally {
+      setIsExportingPDF(false);
     }
   };
 
@@ -259,6 +270,7 @@ export const useGanttExport = ({ settings, tasks, setTasks, sidebarWidth }: UseG
     setPendingSettings,
     handleExportJSON,
     handleExportPDF,
+    isExportingPDF,
     handleImportClick,
     handleFileChange
   };

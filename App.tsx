@@ -5,6 +5,7 @@ import { Button } from './components/Button';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { SnapshotDialog } from './components/SnapshotDialog';
 import { SettingsDialog } from './components/SettingsDialog';
+import { ProgressDialog } from './components/ProgressDialog';
 import { Toolbar } from './components/Toolbar';
 import { Task, ViewMode, Snapshot, AppSettings } from './types';
 import { getTimelineRange, generateId, formatDate, DEFAULT_SETTINGS, calculateWorkdays, calculateEndDate, parseDate, validateGanttData, getPaletteColor, buildSaveData, decideAutoReload, conflictBackupName } from './utils';
@@ -109,7 +110,7 @@ const GanttApp: React.FC = () => {
   const {
     fileInputRef, exportContainerRef, taskListRef, ganttChartRef,
     pendingImportTasks, setPendingImportTasks, pendingSettings, setPendingSettings,
-    handleExportJSON, handleExportPDF, handleFileChange
+    handleExportJSON, handleExportPDF, isExportingPDF, handleFileChange
   } = useGanttExport({ settings, tasks, setTasks, sidebarWidth });
 
   const { confirmDialog, openConfirm, closeConfirm } = useConfirmDialog();
@@ -679,6 +680,8 @@ const GanttApp: React.FC = () => {
         onConfirm={executeConfirmAction}
         onCancel={closeConfirmWithReset}
       />
+
+      <ProgressDialog isOpen={isExportingPDF} message="PDF を生成しています…" />
     </div>
   );
 };
