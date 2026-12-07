@@ -154,15 +154,15 @@ export const GeneralSettingsTab: React.FC<{
                 <div className="space-y-2">
                     <div className="flex justify-between items-center">
                         <label className="text-sm font-medium text-gray-700">セルの高さ</label>
-                        <span className="text-xs font-mono text-gray-500">{settings.rowHeight || 48}px</span>
+                        <span className="text-xs font-mono text-gray-500">{settings.rowHeight || 32}px</span>
                     </div>
                     <input
                         type="range"
-                        min={32}
+                        min={30}
                         max={70}
-                        value={settings.rowHeight || 48}
+                        value={settings.rowHeight || 32}
                         onChange={(e) => {
-                            const val = parseInt(e.target.value) || 48;
+                            const val = parseInt(e.target.value) || 32;
                             onChange({ ...settings, rowHeight: val });
                         }}
                         className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"

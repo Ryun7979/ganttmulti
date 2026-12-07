@@ -77,8 +77,8 @@ export const TaskItem = React.memo(({
     const isCompleted = displayProgress === 100;
     const isMilestone = task.type === 'milestone';
 
-    const rowHeight = settings.rowHeight || 48;
-    const barHeight = Math.max(20, rowHeight - 16);
+    const rowHeight = settings.rowHeight || 32;
+    const barHeight = Math.max(12, Math.round(rowHeight * 0.6));
     const barTop = (rowHeight - barHeight) / 2;
 
     const startDiff = diffDays(displayStart, timelineStart);

@@ -69,7 +69,7 @@ export const SidebarRow = React.memo(({
                 }
         ${groupBy === 'assignee' && !isCompleted ? 'hover:bg-gray-50' : ''}
       `}
-            style={{ height: `${settings.rowHeight || 48}px` }}
+            style={{ height: `${settings.rowHeight || 32}px` }}
             onClick={(e) => {
                 e.stopPropagation();
                 onToggleSelection(task.id, e.ctrlKey || e.metaKey, e.shiftKey);
@@ -86,12 +86,12 @@ export const SidebarRow = React.memo(({
             </div>
             <div className="flex-1 min-w-0 pr-2 cursor-pointer" title="ダブルクリックして編集">
                 <p
-                    className={`text-sm font-medium truncate transition-colors ${isCompleted ? 'text-gray-400 line-through' : 'text-gray-900'}`}
+                    className={`text-sm leading-tight font-medium truncate transition-colors ${isCompleted ? 'text-gray-400 line-through' : 'text-gray-900'}`}
                     style={isMilestone && !isCompleted ? { color: assigneeColor.bar } : {}}
                 >
                     {task.name}
                 </p>
-                <p className={`text-[10px] truncate ${isCompleted ? 'text-gray-400' : 'text-gray-500'}`}>
+                <p className={`text-[10px] leading-tight truncate ${isCompleted ? 'text-gray-400' : 'text-gray-500'}`}>
                     {isMilestone ? task.endDate : `${task.startDate} - ${task.endDate}`}
                 </p>
             </div>

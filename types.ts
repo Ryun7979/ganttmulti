@@ -102,7 +102,7 @@ export interface AppSettings {
   minDayUnit?: number; // 1 | 0.5 | 0.25 (default: 1)
   fontSize?: 'small' | 'medium' | 'large'; // Default: 'small'
   taskLabelPosition?: 'right' | 'top'; // Default: 'top'
-  rowHeight?: number; // Default: 48
+  rowHeight?: number; // Default: 32
   cellWidths?: {
     Day: number;   // Default: 38
     Week: number;  // Default: 84

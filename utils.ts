@@ -122,7 +122,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     holidays: false, // Default: Exclude (Off)
     custom: false    // Default: Exclude (Off) - Custom holidays are holidays
   },
-  rowHeight: 48,
+  rowHeight: 32,
   cellWidths: {
     Day: 38,
     Week: 120,
