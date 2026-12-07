@@ -6,6 +6,8 @@
 ## Patterns That Work 効いたこと
 <!-- 安く確実に目的を達した手順や調べ方。「次も同じ状況でそのまま使えるか」が基準 -->
 - **Browser pane で本体を確かめるには API をスタブして別ルートに描画する。** pane は `showOpenFilePicker` 非対応で非対応画面しか出ない。`javascript_tool` で `window.showOpenFilePicker` を定義し、`/node_modules/.vite/deps/react.js?v=…` と `react-dom_client.js?v=…`（`?v=` は `performance.getEntriesByType('resource')` で調べる）と `/App.tsx` を import して、新しい div に `createRoot(...).render(App)` する。`createRoot` は `default` 側にあることがある。
+- **ドラッグは `javascript_tool` から合成イベントで確かめられる。** ハンドルに `mousedown` を送り、100ms 待ってから `window` に `mousemove` / `mouseup` を送る（リスナーはドラッグ開始後の effect で `window` に付く）。テストデータは `ganttgroove-storage-v1` に Task 配列（タイトルは `name`）を入れて reload し、スタブ描画をやり直す。終わったらキーを消す。
+- **描画とイベント計算で同じ幾何を使うときは純粋関数 1 つにまとめる。** T3 は描画だけが AM/PM の半日を考慮していたのが原因だった。`getBarGeometry` に一本化してテストで押さえた。
 - **Undo 履歴の汚染は「無変更操作 → Ctrl+Z → 件数を数える」で検出できる。** 複製でタスクを増やし、バーのクリック等をしてから Ctrl+Z。直前の複製が戻れば無変更操作は履歴に積まれていない。
 
 ## Mistakes to Avoid 失敗と再発防止
