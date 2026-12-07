@@ -9,19 +9,6 @@
 
 ## マイルストーン M1: 既知の不具合を直す
 
-### T0. 修正済み 8 件をコミットする 【要実機確認】
-2026-12-07 のセッションで修正済み・未コミット（`git diff` に残っている）。Browser pane で #4・#5 は確認済み。
-- [ ] Chrome / Edge で実ファイルを使って確認する（#1〜#3 は pane では再現できない）
-  - #1 確認ダイアログ処理中のエラーが表示される（`App.tsx` `executeConfirmAction`）
-  - #2 タスク編集中に別ウィンドウから同じファイルを保存しても、フォームの入力が消えない（`TaskForm.tsx`）
-  - #3 設定ダイアログを開いたまま同上で、編集内容が消えない（`SettingsDialog.tsx`）
-  - #4 入力欄の Ctrl+Z はテキストだけを戻す（`useKeyboardShortcuts.ts`）
-  - #5 バーをクリックしただけでは Undo 履歴が増えない（`useGanttDrag.ts`）
-  - #6 サイドバー行を元の位置にドロップしても Undo 履歴が増えない（`useTaskViewModel.ts`）
-  - #7 非対応ブラウザ画面の分離（`App.tsx`）
-  - #8 `parseDate` を UTC 解釈から切り離す（`dateUtils.ts` `utils.ts` `holidayUtils.ts`）
-- [ ] 環境整備（CLAUDE.md 等）とは別コミットにする
-
 ### T1. オートリロードで未保存の編集が消える 【未着手・要方針相談】
 - 症状: 編集後 0.5 秒（オートセーブのデバウンス）以内に他ユーザーの更新を検知すると、手元の編集が上書きされ、トーストが出るだけ。
 - 場所: `App.tsx` のオートリロード effect（`setInterval` 500ms）と `handleFileSystemReload`。
@@ -66,3 +53,4 @@
 
 ## 進捗ログ
 - 2026-12-07: 開発環境を整備（CLAUDE.md / LEARNINGS.md / .gitattributes / `npm run check` / vitest）。タスク表を作成。
+- 2026-12-07: T0 完了（`6dc9c5b`）。アーカイブへ移動。次は T1（方針の決定が必要）。
