@@ -22,6 +22,9 @@
 - **確認ダイアログの処理で、エラー表示後に `finally` で close すると、エラーダイアログが即座に閉じる。** `useConfirmDialog` は 1 つの状態を共有するので、エラー時は close しない。
 - **【重大】開発サーバー起動中に npm で依存を変えると、lock だけ更新され `node_modules` は古いまま残り、`npm run check` が古い依存で通ってしまう。** 2026-12-07 T5-a、別所で起動したままの vite（esbuild.exe）がファイルを掴んでいた。続く `npm ci` は EPERM で失敗し `node_modules` が半壊した。依存を触る前に `Get-CimInstance Win32_Process` で `ganttmulti` を含むプロセスを確かめて止め、変更後は lock と `node_modules/*/package.json` の版を照合してから check する。T5-b では別所の vite を Claude が止めようとして権限判定で拒否された。見つけたらユーザーに止めてもらう。
 
+- **`elementFromPoint` は `pointer-events: none` の要素を素通りするので、「隠れているか」の判定には使えない。** T9 で、ドラッグ中のラベルが「隠れている」と誤って判定した。重なりはスクリーンショットで確かめる。
+- **チャート行の中に置いた浮き表示は、sticky なヘッダー（z-20）やほかのバーの下に潜る。** バーの z-index が重なりの単位を作るため、子に z-50 を付けても前に出ない。T9 では、ツールチップと同じく `createPortal` で body 直下に `fixed` で描いた。
+
 ## Domain Knowledge 業務・仕事の事実
 <!-- 調べて確定した仕様・振る舞い・制約。次回は調べ直さず前提にできるもの -->
 - **未設定の時刻は `startTime = 'AM'`, `endTime = 'PM'` とみなす。** 保存データでは `undefined` のことがあるので、比較は既定値で正規化してから行う（`hooks/useGanttDrag.ts` の変更判定）。
