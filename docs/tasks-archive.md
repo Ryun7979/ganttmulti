@@ -14,3 +14,15 @@
 - #7 非対応ブラウザ判定後のフック呼び出し（`App.tsx`）
 - #8 `parseDate` の UTC 解釈による日付ずれ（`dateUtils.ts` `utils.ts` `holidayUtils.ts`）
 - 確認: `npm run check` 成功。#4・#5 は Browser pane で確認。Chrome / Edge での実機確認はユーザー判断で全項目 OK とした（#1 は通常操作で到達しにくく、#8 は JST 以外での再現未実施）。
+
+### T3. 進捗ドラッグの位置が PM 開始のタスクでずれる 【完了 2026-12-07】
+- バーの位置・幅の式を `utils.ts` `getBarGeometry` に一本化し、`TaskItem.tsx` の描画と `useGanttDrag.ts` の進捗計算で共有。
+- 確認: `tests/viewLogic.test.ts`。Browser pane で PM 開始タスクのバー中央へドラッグ → 49%（小数ピクセルの丸め）、1/4 地点 → 25%。
+
+### T2. Shift+クリックの範囲選択がグループ表示でずれる 【完了 2026-12-07】
+- `useTaskViewModel.ts` の範囲選択を `displayItems` のタスク行（表示順）で取るよう変更（`utils.ts` `selectRangeIds`）。折りたたまれた行は含めない。
+- 確認: Browser pane で担当者グループ表示（佐藤[B,D] 田中[A,C]）で D→A を Shift+クリック → D・A のみ選択（修正前は A〜D 全件）。
+
+### T7. AI Studio 雛形の名残を直す 【完了 2026-12-07】
+- `vite.config.ts` の `GEMINI_API_KEY` 注入を削除、`index.html` の esm.sh importmap と存在しない `/index.css` 読み込みを削除、`README.md` を実際の起動手順に更新。
+- 確認: `npm run check` 成功、`dist/` に `GEMINI` `esm.sh` なし、開発サーバーで esm.sh / index.css への要求なし・本体描画 OK。

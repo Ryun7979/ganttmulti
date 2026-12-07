@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Task, DragState, AppSettings } from '../types';
-import { parseDate, diffDays, addDays, formatDate, calculateWorkdays, calculateEndDate, addWorkdays, addTimeUnits } from '../utils';
+import { parseDate, diffDays, addDays, formatDate, calculateWorkdays, calculateEndDate, addWorkdays, addTimeUnits, getBarGeometry } from '../utils';
 
 interface UseGanttDragProps {
     tasks: Task[];
@@ -95,11 +95,14 @@ export const useGanttDrag = ({
 
             const chartRect = chartRef.current.getBoundingClientRect();
             const scrollLeft = chartRef.current.scrollLeft;
-            const taskStart = currentDragState.originalStart;
-            const startOffsetDays = diffDays(taskStart, timelineStart);
-            const taskLeftPx = startOffsetDays * pixelsPerDay;
-            const taskDuration = diffDays(currentDragState.originalEnd, taskStart) + 1;
-            const taskWidthPx = taskDuration * pixelsPerDay;
+            const { left: taskLeftPx, width: taskWidthPx } = getBarGeometry(
+                currentDragState.originalStart,
+                currentDragState.originalEnd,
+                currentDragState.originalStartTime,
+                currentDragState.originalEndTime,
+                timelineStart,
+                pixelsPerDay
+            );
 
             const mouseXInContent = e.clientX - chartRect.left + scrollLeft;
             const relativeX = mouseXInContent - taskLeftPx;

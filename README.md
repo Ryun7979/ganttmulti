@@ -1,20 +1,25 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# GanttMalti
 
-# Run and deploy your AI Studio app
+ブラウザだけで動くガントチャートアプリです。データはローカルの JSON ファイルに直接保存します。同じファイルを複数人で開くと、オートセーブとオートリロードで内容を共有できます。
 
-This contains everything you need to run your app locally.
+## 対応ブラウザ
 
-View your app in AI Studio: https://ai.studio/apps/drive/1LymvxVYu4x0mLClvC7LU7ZQqkZxW6uLy
+Chrome / Edge（デスクトップ版）だけに対応しています。File System Access API（`showOpenFilePicker`）を使うため、Firefox や Safari では本体が表示されません。
 
-## Run Locally
+## ローカルでの起動
 
-**Prerequisites:**  Node.js
+前提: Node.js
 
+```sh
+npm install
+npm run dev
+```
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+http://localhost:3000 を Chrome か Edge で開きます。
+
+## 開発
+
+- `npm run check` — 型チェック、テスト（`tests/`）、ビルドを順に実行します。変更後はこれが通ることを確認してください。
+- `npm run build` — `dist/` に本番用ファイルを出力します。
+
+作業ルールは `CLAUDE.md` を参照してください。

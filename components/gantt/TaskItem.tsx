@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Task, AppSettings, ColorSet, DragState } from '../../types';
-import { parseDate, diffDays } from '../../utils';
+import { parseDate, diffDays, getBarGeometry } from '../../utils';
 import { MessageSquare } from 'lucide-react';
 
 export interface TaskItemProps {
@@ -146,13 +146,11 @@ export const TaskItem = React.memo(({
         );
     }
 
-    const rawDuration = diffDays(displayEnd, displayStart) + 1;
-    const duration = Math.max(0.5, rawDuration - (displayStartTime === 'PM' ? 0.5 : 0) - (displayEndTime === 'AM' ? 0.5 : 0));
-    const offset = (displayStartTime === 'PM') ? 0.5 : 0;
+    const bar = getBarGeometry(displayStart, displayEnd, displayStartTime, displayEndTime, timelineStart, pixelsPerDay);
 
     const style = {
-        left: `${(startDiff + offset) * pixelsPerDay}px`,
-        width: `${duration * pixelsPerDay}px`
+        left: `${bar.left}px`,
+        width: `${bar.width}px`
     };
 
     return (

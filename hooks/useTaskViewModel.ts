@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { Task, TaskOrGroup, AppSettings } from '../types';
-import { calculateWorkdays, parseDate } from '../utils';
+import { calculateWorkdays, parseDate, selectRangeIds } from '../utils';
 
 interface UseTaskViewModelProps {
   tasks: Task[];
@@ -25,25 +25,9 @@ export const useTaskViewModel = ({ tasks, setTasks, settings }: UseTaskViewModel
     const newSelected = new Set(multi ? selectedTaskIds : []);
 
     if (range && lastSelectedId && lastSelectedId !== taskId) {
-      // Range selection logic (simple implementation based on current list order)
-      // Note: This relies on displayItems order. Ideally we should use the current sorted/filtered list.
-      // For now, we'll try to find indices in the 'tasks' array as a fallback, 
-      // but strictly speaking distinct 'view' indices are needed for correct visual range selection.
-      // Since 'displayItems' includes groups, we need to extract tasks from it or just use 'tasks' if no grouping.
-
-      // Attempting to use 'tasks' for range selection index finding
-      const startIdx = tasks.findIndex(t => t.id === lastSelectedId);
-      const endIdx = tasks.findIndex(t => t.id === taskId);
-
-      if (startIdx !== -1 && endIdx !== -1) {
-        const low = Math.min(startIdx, endIdx);
-        const high = Math.max(startIdx, endIdx);
-        for (let i = low; i <= high; i++) {
-          newSelected.add(tasks[i].id);
-        }
-      } else {
-        newSelected.add(taskId);
-      }
+      // 範囲は画面の表示順で取る。グループ見出しと折りたたまれた（表示されていない）行は含めない。
+      const visibleTaskIds = displayItems.filter(item => item.type !== 'group').map(item => item.id);
+      selectRangeIds(visibleTaskIds, lastSelectedId, taskId).forEach(id => newSelected.add(id));
     } else {
       // Toggle or Single select
       if (multi) {

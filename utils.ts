@@ -202,6 +202,33 @@ export const generateTicks = (start: Date, end: Date, viewMode: ViewMode): Date[
 
 export const generateId = () => Math.random().toString(36).substr(2, 9);
 
+// タスクバーの位置と幅（px）。描画とドラッグ計算で同じ式を使うため一か所にまとめる。
+// 開始 PM は半日右へずらし、開始 PM・終了 AM はそれぞれ半日短くする（最短は半日）。
+export const getBarGeometry = (
+  start: Date,
+  end: Date,
+  startTime: 'AM' | 'PM' | undefined,
+  endTime: 'AM' | 'PM' | undefined,
+  timelineStart: Date,
+  pixelsPerDay: number
+): { left: number; width: number } => {
+  const offset = startTime === 'PM' ? 0.5 : 0;
+  const rawDuration = diffDays(end, start) + 1;
+  const duration = Math.max(0.5, rawDuration - offset - (endTime === 'AM' ? 0.5 : 0));
+  return {
+    left: (diffDays(start, timelineStart) + offset) * pixelsPerDay,
+    width: duration * pixelsPerDay,
+  };
+};
+
+// 表示順に並んだ ID 列から、from と to の間（両端を含む）を返す。どちらかが無ければ to だけ。
+export const selectRangeIds = (orderedIds: string[], fromId: string, toId: string): string[] => {
+  const a = orderedIds.indexOf(fromId);
+  const b = orderedIds.indexOf(toId);
+  if (a === -1 || b === -1) return [toId];
+  return orderedIds.slice(Math.min(a, b), Math.max(a, b) + 1);
+};
+
 // Holiday calculation logic moved to holidayUtils.ts
 
 // Deprecated functions removed
