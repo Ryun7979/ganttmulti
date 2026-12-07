@@ -1,4 +1,4 @@
-import { Task, ViewMode, AppSettings, ColorSet } from './types';
+import { Task, ViewMode, AppSettings, ColorSet, DragState } from './types';
 import { parseDate, formatDate, addDays, diffDays } from './dateUtils';
 import { isHoliday, getHolidaysForYear, isEvent, isWeekend } from './holidayUtils';
 
@@ -575,4 +575,37 @@ export const conflictBackupName = (date: Date): string => {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `競合退避 ${formatDate(date)} ${hh}:${mm}`;
+};
+
+// ドラッグ中に表示する稼働日。ドロップ時に保存される値と同じ決め方にする（useGanttDrag の handleMouseUp）。
+// 移動は稼働日を保ったまま終了日を計算するので開始時の値、リサイズは現在の期間から計算し直す。
+export const getDragWorkdays = (
+  mode: DragState['mode'],
+  snapshotWorkdays: number | undefined,
+  start: Date,
+  end: Date,
+  startTime: 'AM' | 'PM' | undefined,
+  endTime: 'AM' | 'PM' | undefined,
+  settings: AppSettings
+): number => {
+  if (mode === 'move' && snapshotWorkdays !== undefined) return snapshotWorkdays;
+  return calculateWorkdays(start, end, settings, startTime || 'AM', endTime || 'PM');
+};
+
+// ドラッグ中のバー付近に出す文字列。進捗は「N%」、マイルストーンは日付だけ。
+export const formatDragLabel = (p: {
+  mode: DragState['mode'];
+  isMilestone: boolean;
+  start: Date;
+  end: Date;
+  startTime?: 'AM' | 'PM';
+  endTime?: 'AM' | 'PM';
+  workdays?: number;
+  progress?: number;
+}): string => {
+  const md = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
+  if (p.mode === 'change-progress') return `${p.progress ?? 0}%`;
+  if (p.isMilestone) return md(p.start);
+  const range = `${md(p.start)} ${p.startTime || 'AM'} 〜 ${md(p.end)} ${p.endTime || 'PM'}`;
+  return p.workdays === undefined ? range : `${range}・稼働日 ${p.workdays}`;
 };

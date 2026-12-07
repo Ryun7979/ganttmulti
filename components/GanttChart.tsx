@@ -1,6 +1,6 @@
 import React, { useRef, useMemo, forwardRef, useImperativeHandle, useCallback } from 'react';
 import { Task, TaskOrGroup, ViewMode, AppSettings } from '../types';
-import { parseDate, diffDays, addDays, generateTicks, getPaletteColor, addWorkdays, getPixelsPerDay, addTimeUnits, calculateEndDate } from '../utils';
+import { parseDate, diffDays, addDays, generateTicks, getPaletteColor, addWorkdays, getPixelsPerDay, addTimeUnits, calculateEndDate, getDragWorkdays } from '../utils';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { GanttHeader } from './gantt/GanttHeader';
 import { GanttBackground } from './gantt/GanttBackground';
@@ -133,7 +133,8 @@ export const GanttChart = forwardRef<HTMLDivElement, GanttChartProps>(({
                 start: startObj.date,
                 end: endObj.date,
                 startTime: startObj.timing,
-                endTime: endObj.timing
+                endTime: endObj.timing,
+                workdays: getDragWorkdays('move', snap.workdays, startObj.date, endObj.date, startObj.timing, endObj.timing, settings)
               };
             } else if (isDraggingThis) {
               dragValues = {
@@ -141,7 +142,10 @@ export const GanttChart = forwardRef<HTMLDivElement, GanttChartProps>(({
                 end: dragState.currentEnd,
                 startTime: dragState.currentStartTime,
                 endTime: dragState.currentEndTime,
-                progress: dragState.currentProgress
+                progress: dragState.currentProgress,
+                workdays: dragState.currentStart && dragState.currentEnd
+                  ? getDragWorkdays(dragState.mode, dragState.initialSnapshots?.[task.id]?.workdays, dragState.currentStart, dragState.currentEnd, dragState.currentStartTime, dragState.currentEndTime, settings)
+                  : undefined
               };
             }
 

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Task, AppSettings, ColorSet, DragState } from '../../types';
-import { parseDate, diffDays, getBarGeometry } from '../../utils';
+import { parseDate, diffDays, getBarGeometry, formatDragLabel } from '../../utils';
 import { MessageSquare } from 'lucide-react';
 
 export interface TaskItemProps {
@@ -83,6 +83,45 @@ export const TaskItem = React.memo(({
 
     const startDiff = diffDays(displayStart, timelineStart);
 
+    // ドラッグ中の日付・稼働日（T9）。チャートのヘッダー（sticky）やほかのバーに隠れないよう、
+    // ツールチップと同じく body 直下に固定位置で描く。PDF に写らないよう data-html2canvas-ignore を付ける。
+    const [dragLabelPos, setDragLabelPos] = useState<{ x: number, y: number } | null>(null);
+    React.useLayoutEffect(() => {
+        if (!isDraggingThis || !barRef.current) {
+            if (dragLabelPos) setDragLabelPos(null);
+            return;
+        }
+        const rect = barRef.current.getBoundingClientRect();
+        if (dragLabelPos?.x !== rect.left || dragLabelPos?.y !== rect.top) {
+            setDragLabelPos({ x: rect.left, y: rect.top });
+        }
+    });
+
+    const renderDragLabel = () => {
+        if (!isDraggingThis || !dragValues || !dragLabelPos) return null;
+        const text = formatDragLabel({
+            mode: dragMode, isMilestone,
+            start: displayStart, end: displayEnd,
+            startTime: displayStartTime, endTime: displayEndTime,
+            workdays: dragValues.workdays, progress: displayProgress,
+        });
+        return createPortal(
+            <div
+                data-html2canvas-ignore="true"
+                data-drag-label="true"
+                className="fixed z-[9999] whitespace-nowrap rounded bg-gray-800 px-1.5 py-0.5 text-[11px] font-medium text-white shadow pointer-events-none"
+                style={{
+                    left: `${Math.max(4, dragLabelPos.x)}px`,
+                    top: `${dragLabelPos.y - 4}px`,
+                    transform: 'translateY(-100%)',
+                }}
+            >
+                {text}
+            </div>,
+            document.body
+        );
+    };
+
     // Tooltip Element (Portal)
     const renderTooltip = () => {
         if (!showNote || !task.note || isDraggingThis || !tooltipPos) return null;
@@ -142,6 +181,7 @@ export const TaskItem = React.memo(({
                     </div>
                 </div>
                 {renderTooltip()}
+                {renderDragLabel()}
             </>
         );
     }
@@ -223,6 +263,7 @@ export const TaskItem = React.memo(({
                 </div>
             </div>
             {renderTooltip()}
+            {renderDragLabel()}
         </>
     );
 });
