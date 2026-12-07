@@ -58,3 +58,11 @@
 - 実施（2026-12-07）: `vitest` ^3.2.7 → ^5.1.2、`jspdf` 2.5.1 → 4.2.1（固定）。コード変更なし（使用 API は `new jsPDF` / `addImage` / `save` のみで互換）。
 - 確認: 各段で lock と `node_modules` の版を照合 → `npm run check` 成功（テスト 30 件）。`npm audit` 0 件。Browser pane でスタブ描画して PDF ボタンを押し、`%PDF-1.3`・1 ページ・画像 1 枚（3508×1256）の Blob が生成され、エラーと alert が出ないことを確認。
 - 確認: Chrome / Edge で実際に PDF を保存し、ファイル名と見た目をユーザーが確認済み（2026-12-07）。
+
+### T8. PDF 出力中に処理中ダイアログを出す 【完了 2026-12-07 / `826fd9d`】
+- 現象: PDF 出力（ツールバー「PDF」→ `hooks/useGanttExport.ts` の `handleExportPDF`）は scale 2 → 1.5 → 1 の再試行もあり時間がかかるが、その間に何も表示されない。
+- 完了条件: 開始から終了（成功・失敗とも）まで処理中ダイアログを表示し、終了後に必ず閉じる。html2canvas の描画前にダイアログが画面に反映される（ペイントを待つ）。ダイアログが PDF に写り込まない。`npm run check` が通る。
+- 注意: `useConfirmDialog` は状態を 1 つ共有しているので、処理中表示には使わない（LEARNINGS 参照）。
+- 実施（2026-12-07）: 表示専用の `components/ProgressDialog.tsx` を新設（閉じるボタンなし、`role="status"`、`data-html2canvas-ignore`）。`useGanttExport` に `isExportingPDF` を追加し、開始で true、`finally` で false。描画前に rAF 2 回でペイントを待つ（非表示タブでは rAF が止まるので 100ms のタイマーでも進む）。`App.tsx` に 1 行で配置。
+- 確認: `npm run check` 成功（テスト 30 件）。Browser pane でスタブ描画し、成功時は 7ms でダイアログ表示 → 74ms で html2canvas 開始（表示中）→ クローン文書にダイアログ無し → PDF Blob 生成 → 閉じる、を確認。`toDataURL` を強制的に失敗させると、3 回の再試行の間ずっと表示 → alert → 閉じる、を確認。
+- 確認: Chrome / Edge でダイアログの見た目をユーザーが確認済み（2026-12-07）。
