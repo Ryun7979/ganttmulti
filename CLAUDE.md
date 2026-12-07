@@ -5,7 +5,7 @@
 ## このプロジェクトについて
 
 Google AI Studio の雛形から始まったプロジェクト。雛形の名残（Gemini API キーの注入、esm.sh の importmap）は 2026-12-07 に削除済み。依存は `package.json`、起動手順は本ファイルを正とする。
-`hooks/useCollaboration.ts` と `components/CollaborationDialog.tsx`（peerjs による P2P 共同編集）はどこからも使われていない試作。現行の共同編集は「共有ファイル + オートセーブ/オートリロード」で行う。
+共同編集は「共有ファイル + オートセーブ/オートリロード」で行う（peerjs による P2P 共同編集の試作は 2026-12-07 に削除済み）。
 
 ## バージョン管理
 - Git。既定ブランチは `main`。
