@@ -26,3 +26,7 @@
 ### T7. AI Studio 雛形の名残を直す 【完了 2026-12-07】
 - `vite.config.ts` の `GEMINI_API_KEY` 注入を削除、`index.html` の esm.sh importmap と存在しない `/index.css` 読み込みを削除、`README.md` を実際の起動手順に更新。
 - 確認: `npm run check` 成功、`dist/` に `GEMINI` `esm.sh` なし、開発サーバーで esm.sh / index.css への要求なし・本体描画 OK。
+
+### T5-a. 依存の脆弱性に非破壊の範囲で対応する 【完了 2026-12-07】
+- `npm audit fix`（`--force` なし）で `package-lock.json` のみ更新。15 件 → 5 件（残りはメジャー更新が要るもので T5-b へ）。vite 6.4.1→6.4.6、rollup 4.57.1→4.70.0、postcss 8.5.6→8.5.34、picomatch 4.0.3→4.0.7 など。
+- 確認: `npm ci` 後に lock と `node_modules` の全 120 パッケージの版が一致することを照合し、`npm run check` 成功（tsc・23 テスト・vite 6.4.6 でビルド）。開発サーバー起動・Browser pane でのスタブ描画 OK、コンソール・サーバーエラーなし。PDF 出力（dompurify 2.5.8→2.5.9）の実機確認は未実施。
