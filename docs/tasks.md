@@ -4,53 +4,78 @@
 完了したタスクは `docs/tasks-archive.md` へ移し、このファイルには作業中と未着手だけを残す。
 
 状態: 未着手 / 作業中 / 要実機確認 / 完了
+難易度: 易（数行〜1ファイル） / 中 / 難（設計が必要）
+要否: 修正推奨 / 方針次第
+
+## 分類と着手順（2026-12-07 整理）
+
+| 順 | タスク | 難易度 | 要否 | 一言 |
+|---|---|---|---|---|
+| 1 | T3 進捗ドラッグが PM 開始でずれる | 易 | 修正推奨 | 描画と同じ式に揃えるだけ |
+| 2 | T2 グループ表示で範囲選択がずれる | 易 | 修正推奨 | 誤選択→一括操作の誤爆を防ぐ |
+| 3 | T7 雛形の名残 | 易 | 修正推奨 | API キー混入の予防 |
+| 4 | T4 全削除が Undo で戻る | 易 | 方針次第 | 推奨は文言修正（a） |
+| 5 | T5-a `npm audit fix`（非破壊） | 中 | 修正推奨 | 依存変更後は必ず `npm run check` |
+| 6 | T1 オートリロードで未保存の編集が消える | 難 | 修正推奨（最重要） | 唯一のデータ消失。方針決定後に着手 |
+| 7 | T6 未使用の P2P 試作 | 易 | 方針次第 | 使う予定がなければ削除 |
+| 8 | T5-b jspdf / vitest のメジャー更新 | 中〜難 | 方針次第 | PDF 出力の実機確認が要る |
+
+易しく効果が確実なものから片付け、T1 は方針の相談時間を取ってから進める。
 
 ---
 
-## マイルストーン M1: 既知の不具合を直す
+## 修正推奨
 
-### T1. オートリロードで未保存の編集が消える 【未着手・要方針相談】
+### T3. 進捗ドラッグの位置が PM 開始のタスクでずれる 【未着手・易】
+- 症状: 開始が PM のタスクで進捗ハンドルをドラッグすると、半日分ずれた位置で計算される。
+- 場所: `hooks/useGanttDrag.ts` `handleMouseMove` の `change-progress`（`taskLeftPx` と `taskWidthPx` が AM/PM を考慮していない）。描画側は `components/gantt/TaskItem.tsx` の `left: (startDiff + offset) * pixelsPerDay` / `width: duration * pixelsPerDay`。
+- 完了条件: `TaskItem.tsx` の描画位置と同じ式で計算され、マウス位置と進捗率が一致する。
+
+### T2. Shift+クリックの範囲選択がグループ表示でずれる 【未着手・易】
+- 症状: 担当者でグループ化しているとき、範囲選択が表示順ではなく内部の配列順で行われる。
+- 場所: `hooks/useTaskViewModel.ts` `toggleTaskSelection`（`tasks` の index を使っている）。
+- 方針案: `displayItems` から task だけを抜き出した並びで範囲を取る。折りたたんだグループ内の行を範囲に含めるかは着手時に決める。
+- 完了条件: グループ表示で Shift+クリックした 2 行の間の表示行だけが選ばれる（Browser pane で確認）。
+
+### T7. AI Studio 雛形の名残を直す 【未着手・易】
+- `README.md` が Gemini API キーの説明のまま → 実際の起動手順・対応ブラウザに書き換える。
+- `vite.config.ts` が未使用の `GEMINI_API_KEY` をビルドに注入する定義を持つ → 削除する。現在はコードから参照されていないので `dist/` には入っていない（2026-12-07 確認）が、誰かが `process.env.API_KEY` を書いた時点でキーが公開バンドルに入る。
+- `index.html` の esm.sh importmap と存在しない `/index.css` の読み込み → Vite ビルドでは不要か確認して削除。削除後は開発サーバーで表示を確認する。
+- 完了条件: `npm run check` が通り、`dist/` に `GEMINI` の文字列が含まれない。
+
+### T5-a. 依存の脆弱性に非破壊の範囲で対応する 【未着手・中】
+- `npm audit`（2026-12-07）: 15 件（low 1 / moderate 3 / high 8 / critical 3）。
+- 方針: `npm audit fix`（`--force` なし）だけ適用して `npm run check`。残りは T5-b へ。
+- 注意: 依存を変えると宣言のないパッケージが消えることがある（LEARNINGS 参照）。
+
+### T1. オートリロードで未保存の編集が消える 【未着手・難・要方針相談・最重要】
 - 症状: 編集後 0.5 秒（オートセーブのデバウンス）以内に他ユーザーの更新を検知すると、手元の編集が上書きされ、トーストが出るだけ。
-- 場所: `App.tsx` のオートリロード effect（`setInterval` 500ms）と `handleFileSystemReload`。
+- 場所: `App.tsx` のオートリロード effect（`setInterval` 500ms）と `handleFileSystemReload`。`hasUnsavedChanges` は計算済みだが、上書きを止めずにトースト表示にしか使っていない。
 - 方針案: (a) 未保存変更があるときはリロードせず、競合を通知して選ばせる / (b) 編集直後は一定時間リロードを保留する。**どちらにするかは人が決める。**
 - 完了条件: 未保存変更がある状態で外部更新が来ても、利用者の操作なしに編集が失われない。
 
-### T2. Shift+クリックの範囲選択がグループ表示でずれる 【未着手】
-- 症状: 担当者でグループ化しているとき、範囲選択が表示順ではなく内部の配列順で行われる。
-- 場所: `hooks/useTaskViewModel.ts` `toggleTaskSelection`（`tasks` の index を使っている）。
-- 方針案: `displayItems` から task だけを抜き出した並びで範囲を取る。
-- 完了条件: グループ表示で Shift+クリックした 2 行の間の表示行だけが選ばれる（Browser pane で確認）。
-
-### T3. 進捗ドラッグの位置が PM 開始のタスクでずれる 【未着手】
-- 症状: 開始が PM のタスクで進捗ハンドルをドラッグすると、半日分ずれた位置で計算される。
-- 場所: `hooks/useGanttDrag.ts` `handleMouseMove` の `change-progress`（`taskLeftPx` と `taskWidthPx` が AM/PM を考慮していない）。
-- 完了条件: `TaskItem.tsx` の描画位置と同じ式で計算され、マウス位置と進捗率が一致する。
-
-### T4. 全削除が Undo で戻せてしまう 【未着手・要方針相談】
-- 症状: 「この操作は取り消せません」と表示するが、Ctrl+Z でタスクが戻る（設定とファイル接続は戻らない）。
-- 方針案: (a) 文言を直す / (b) 全削除時に Undo 履歴を `reset` する。
-
 ---
 
-## マイルストーン M2: 雛形の名残と依存を整理する
+## 方針次第
 
-### T5. 依存の脆弱性に対応する 【未着手・要方針相談】
-- `npm audit`（2026-12-07）: 15 件（low 1 / moderate 3 / high 8 / critical 3）。
-- メジャー更新が必要: `jspdf` 2.5.1 → 4.x（dompurify の XSS 群）、`vitest` 3 → 5（tinypool critical 等。開発時のみ）。`vite` 6 系も対象。
-- 方針案: まず `npm audit fix`（非破壊）だけ適用して `npm run check` → jspdf のメジャー更新は PDF 出力を実機確認できるときに別タスクで。
+### T4. 全削除が Undo で戻せてしまう 【未着手・易・要方針相談】
+- 症状: 「この操作は取り消せません」と表示するが、Ctrl+Z でタスクが戻る（設定とファイル接続は戻らない）。
+- 場所: `App.tsx` の全削除確認メッセージ、`components/SettingsDialogTabs.tsx` の注意書き。
+- 方針案: (a) 文言を直す / (b) 全削除時に Undo 履歴を `reset` する。
+- 推奨: (a)。Undo で戻せるのは安全側の挙動で、(b) にすると誤操作を救えなくなる。
 
-### T6. 使われていない共同編集の試作を整理する 【未着手・要方針相談】
+### T6. 使われていない共同編集の試作を整理する 【未着手・易・要方針相談】
 - `hooks/useCollaboration.ts` `components/CollaborationDialog.tsx` はどこからも使われていない。これのために `peerjs` 依存を残している。
 - 方針案: 削除する（`peerjs` も外す）か、今後使う予定があるなら残す。
+- 注意: `peerjs` を外したら `npm run check` を回す。
 
-### T7. AI Studio 雛形の名残を直す 【未着手】
-- `README.md` が Gemini API キーの説明のまま → 実際の起動手順・対応ブラウザに書き換える。
-- `vite.config.ts` が未使用の `GEMINI_API_KEY` をビルドに注入する定義を持つ → 削除する。現在はコードから参照されていないので `dist/` には入っていない（2026-12-07 確認）が、誰かが `process.env.API_KEY` を書いた時点でキーが公開バンドルに入る。
-- `index.html` の esm.sh importmap と存在しない `/index.css` の読み込み → Vite ビルドでは不要か確認して削除。
-- 完了条件: `npm run check` が通り、`dist/` に `GEMINI` の文字列が含まれない。
+### T5-b. 依存のメジャー更新 【未着手・中〜難・要方針相談】
+- `jspdf` 2.5.1 → 4.x（dompurify の XSS 群）。PDF 出力 API が変わる可能性があり、Chrome / Edge での実機確認が必要。
+- `vitest` 3 → 5（tinypool critical 等）。開発時のみの影響なので優先度は低い。`vite` 6 系も対象。
 
 ---
 
 ## 進捗ログ
 - 2026-12-07: 開発環境を整備（CLAUDE.md / LEARNINGS.md / .gitattributes / `npm run check` / vitest）。タスク表を作成。
-- 2026-12-07: T0 完了（`6dc9c5b`）。アーカイブへ移動。次は T1（方針の決定が必要）。
+- 2026-12-07: T0 完了（`6dc9c5b`）。アーカイブへ移動。
+- 2026-12-07: タスクを難易度と要否で分類し、着手順を並べ替え。T5 を a（非破壊）/ b（メジャー更新）に分割。次は T3。
