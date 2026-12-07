@@ -11,18 +11,21 @@
 
 | 順 | タスク | 難易度 | 要否 | 一言 |
 |---|---|---|---|---|
-| 1 | T5-b jspdf / vitest のメジャー更新 | 中〜難 | 方針次第 | PDF 出力の実機確認が要る |
+| 1 | T5-b jspdf / vitest のメジャー更新 | 中〜難 | 方針次第 | 実装済み。PDF の見た目の実機確認待ち |
 
-残りは T5-b のみ。方針の相談から始める。
+残りは T5-b の実機確認のみ。
 
 ---
 
 ## 方針次第
 
-### T5-b. 依存のメジャー更新 【未着手・中〜難・要方針相談】
+### T5-b. 依存のメジャー更新 【要実機確認・中〜難】
 - `jspdf` 2.5.1 → 4.x（dompurify の XSS 群）。PDF 出力 API が変わる可能性があり、Chrome / Edge での実機確認が必要。
 - `vitest` 3 → 5（tinypool critical 等）。開発時のみの影響なので優先度は低い。
 - T5-a 後の残り（2026-12-07）: 5 件（moderate 1 / high 1 / critical 3）。dompurify（jspdf 経由）と tinypool・@vitest/mocker（vitest 経由）のみ。vite は 6.4.6 で解消済み。
+- 実施（2026-12-07）: `vitest` ^3.2.7 → ^5.1.2、`jspdf` 2.5.1 → 4.2.1（固定）。コード変更なし（使用 API は `new jsPDF` / `addImage` / `save` のみで互換）。
+- 確認: 各段で lock と `node_modules` の版を照合 → `npm run check` 成功（テスト 30 件）。`npm audit` 0 件。Browser pane でスタブ描画して PDF ボタンを押し、`%PDF-1.3`・1 ページ・画像 1 枚（3508×1256）の Blob が生成され、エラーと alert が出ないことを確認。
+- 残り: Chrome / Edge で実際に PDF を保存し、ファイル名と見た目（文字・バー・色）を人が確認する。
 
 ---
 
